@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CHROMO Hue Planes Model - 9 Hues x 9</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=REM:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen instrument. 3D stage on the left, chip card + controls on the right; stacks on phones.
+   UI neutrals are true greys on purpose: a colour-teaching tool should not tint the viewer's judgment. */
+:root {
+  --bg: #ececec;
+  --panel: #f8f8f8;
+  --fg: #1c1c1c;
+  --muted: #5f5f5f;
+  --line: #d2d2d2;
+  --chip: #ffffff;
+  --accent: #1c1c1c;
+  --accent-fg: #ffffff;
+  --font-display: "REM", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "REM", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161616; --panel: #202020; --fg: #ececec; --muted: #a3a3a3; --line: #383838;
+    --chip: #2a2a2a; --accent: #ececec; --accent-fg: #161616; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161616; --panel: #202020; --fg: #ececec; --muted: #a3a3a3; --line: #383838;
+  --chip: #2a2a2a; --accent: #ececec; --accent-fg: #161616; color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+  box-sizing: border-box;
+  display: grid; grid-template-rows: auto 1fr; gap: 12px; overflow: hidden;
+}
+header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-size: 1.5rem; margin: 0; letter-spacing: 0.04em; text-transform: uppercase; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; min-height: 0; }
+#stage { position: relative; border-radius: 10px; overflow: hidden; min-height: 0; border: 1px solid var(--line); }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#stage canvas.dragging { cursor: grabbing; }
+#stage canvas.over { cursor: pointer; }
+#tip {
+  position: absolute; pointer-events: none; padding: 4px 8px; border-radius: 6px;
+  background: rgba(20,20,20,.86); color: #fff; font: 500 12px var(--font-mono); white-space: nowrap;
+  transform: translate(12px, 12px);
+}
+.viewbar { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+.hint {
+  position: absolute; left: 10px; bottom: 10px; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+  background: rgba(20,20,20,.6); color: #fff;
+}
+aside {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-y: auto; min-height: 0;
+  padding: 16px; display: flex; flex-direction: column; gap: 18px;
+}
+.eyebrow { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.specimen { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 14px; align-items: start; }
+#swatch { width: 96px; height: 120px; border-radius: 2px; border: 6px solid #ffffff; box-shadow: 0 0 0 1px var(--line); box-sizing: border-box; }
+#notation { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.05; margin: 2px 0 4px; }
+#toneDesc { color: var(--muted); margin: 0 0 10px; line-height: 1.4; }
+dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; margin: 0; font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.lab-values { margin-top: 12px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+button {
+  font: 500 12.5px var(--font-body); color: var(--fg); background: var(--chip); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.viewbar button { background: rgba(255,255,255,.88); color: #1c1c1c; border-color: rgba(0,0,0,.12); }
+.viewbar button[aria-pressed="true"] { background: #1c1c1c; color: #fff; }
+.hues { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; }
+.hues button { padding: 5px 2px; display: grid; justify-items: center; gap: 4px; font-size: 11.5px; }
+.hues i { display: block; width: 100%; height: 14px; border-radius: 2px; }
+.tones { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.tones button { text-align: left; }
+.tones button:first-child { grid-column: 1 / -1; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+.note a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
+.note a:hover { text-decoration-thickness: 2px; }
+.note a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 2px; }
+@media (max-width: 820px) {
+  body { height: auto; overflow: visible; display: flex; flex-direction: column; }
+  main { grid-template-columns: minmax(0,1fr); }
+  #stage { height: 62vh; min-height: 340px; }
+  aside { overflow: visible; }
+}
+</style>
+
+<header>
+  <h1>CHROMO Hue Planes Model - 9 Hues x 9</h1>
+  <p>Nine hue planes of nine colours each, around a white, grey and black axis. Drag to spin, scroll or pinch to zoom, click a colour to inspect it.</p>
+</header>
+<main>
+  <div id="stage">
+    <div class="viewbar" role="group" aria-label="Camera">
+      <button id="vReset" type="button">Front</button>
+      <button id="vTop" type="button">Top</button>
+      <button id="vSide" type="button">Level</button>
+      <button id="vSpin" type="button" aria-pressed="false">Auto-spin</button>
+    </div>
+    <div id="tip" hidden></div>
+    <div class="hint" id="hint">Drag to rotate · Scroll to zoom · Right-drag to pan</div>
+  </div>
+  <aside>
+    <section aria-labelledby="selH">
+      <p class="eyebrow" id="selH">Selected colour</p>
+      <div class="specimen">
+        <div id="swatch"></div>
+        <div style="min-width:0">
+          <div id="notation">—</div>
+          <p id="toneDesc"></p>
+          <dl>
+            <dt>HEX</dt><dd><button id="copyHex" type="button" title="Copy hex" style="padding:1px 6px;font-family:var(--font-mono)">—</button></dd>
+            <dt>RGB</dt><dd id="rgb">—</dd>
+            <dt>HSB</dt><dd id="hsb">—</dd>
+          </dl>
+        </div>
+      </div>
+      <dl class="lab-values">
+        <dt>L*a*b*</dt><dd id="lab">—</dd>
+        <dt>L*C*h</dt><dd id="lch">—</dd>
+      </dl>
+    </section>
+
+    <section>
+      <p class="eyebrow">Open a hue plane</p>
+      <div class="hues" id="hueBtns"></div>
+      <p class="note" style="margin-top:8px">Shows only that hue's plane and turns it to face you, with the axis beside it.</p>
+    </section>
+
+    <section>
+      <p class="eyebrow">Show one variation</p>
+      <div class="tones" id="toneBtns"></div>
+      <p class="note" style="margin-top:8px">Shows the same variation across every hue, for example all the muted colours.</p>
+    </section>
+
+    <section>
+      <p class="eyebrow">Surround</p>
+      <div class="row" id="bgBtns"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="tLabels" type="button" aria-pressed="true">Hue labels</button>
+      </div>
+      <p class="note" style="margin-top:8px">Colour models designed for the Colour Literacy Project. <a href="https://www.colourliteracy.org" target="_blank" rel="noopener">www.colourliteracy.org</a></p>
+    </section>
+
+    <p class="note">Every chip shape and position is traced from the CHROMO Character Model B sheets, where each hue is printed as one half of a mirrored pair. Each plane is symmetrical above and below the mid grey. The sheets store colour as CIE L*a*b* (D50), converted here to screen colour (sRGB) and drawn without lighting.</p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+const TONES = {
+  vivid:       { name: 'Vivid',       desc: 'The hue at full strength, on the outer edge of the plane.' },
+  pale:        { name: 'Pale',        desc: 'The hue lightened with white.' },
+  muted:       { name: 'Muted',       desc: 'The hue greyed: mixed with a grey of similar lightness.' },
+  dark:        { name: 'Dark',        desc: 'The hue darkened with black.' },
+  veryPale:    { name: 'Very pale',   desc: 'A trace of the hue in near-white.' },
+  paleMuted:   { name: 'Pale muted',  desc: 'The hue in a light grey.' },
+  veryMuted:   { name: 'Very muted',  desc: 'A trace of the hue in a middle grey.' },
+  darkMuted:   { name: 'Dark muted',  desc: 'The hue in a dark grey.' },
+  veryDark:    { name: 'Very dark',   desc: 'A trace of the hue in near-black.' },
+};
+const TONE_ORDER = ['vivid', 'pale', 'muted', 'dark', 'veryPale', 'paleMuted', 'veryMuted', 'darkMuted', 'veryDark'];
+
+/* ---------- Model data, traced from the sheet ---------- */
+// Traced from CG240801 CHROMO Character Model B, sheets 1 and 2 (Lab D50 image, converted to sRGB with Bradford adaptation).
+// Every hue shares one chip layout. Units: sheet px at 300 dpi. d = distance from the axis centre line, y = down from the mid grey centre.
+const GEOM = {"veryPale":[[165.7,-382.2],[175.7,-382.2],[212.7,-376.2],[281.7,-360.2],[346.7,-339.2],[408.7,-313.2],[404.7,-287.2],[393.7,-244.2],[376.7,-197.2],[358.7,-159.2],[293.7,-193.2],[227.7,-219.2],[162.7,-237.2],[105.7,-247.2],[111.7,-267.2],[117.7,-279.2],[117.7,-284.2],[125.7,-299.2],[126.7,-305.2],[137.7,-330.2],[140.7,-333.2],[153.7,-362.2]],"pale":[[420.7,-306.2],[473.7,-279.2],[531.7,-242.2],[581.7,-204.2],[622.7,-167.2],[610.7,-137.2],[582.7,-84.2],[555.7,-42.2],[532.7,-12.2],[530.7,-12.2],[498.7,-48.2],[457.7,-87.2],[412.7,-123.2],[370.7,-151.2],[370.7,-155.2],[393.7,-204.2],[406.7,-242.2],[417.7,-286.2]],"paleMuted":[[70.7,-93.2],[71.7,-110.2],[81.7,-165.2],[99.7,-233.2],[114.7,-232.2],[166.7,-222.2],[240.7,-200.2],[291.7,-179.2],[350.7,-148.2],[350.7,-144.2],[337.7,-122.2],[305.7,-78.2],[286.7,-56.2],[258.7,-28.2],[236.7,-9.2],[171.7,-51.2],[126.7,-73.2]],"vivid":[[634.7,-156.2],[669.7,-120.2],[698.7,-86.2],[738.7,-32.2],[758.7,0.8],[731.7,41.8],[698.7,85.8],[657.7,132.8],[634.7,155.8],[632.7,155.8],[624.7,135.8],[596.7,81.8],[571.7,41.8],[540.7,0.8],[540.7,-2.2],[554.7,-19.2],[584.7,-63.2],[606.7,-101.2],[632.7,-156.2]],"muted":[[365.7,-139.2],[402.7,-114.2],[453.7,-73.2],[496.7,-31.2],[519.7,-5.2],[522.7,0.8],[496.7,30.8],[445.7,79.8],[395.7,118.8],[365.7,138.8],[362.7,138.8],[336.7,96.8],[313.7,66.8],[290.7,40.8],[260.7,11.8],[246.7,0.8],[246.7,-1.2],[271.7,-23.2],[308.7,-62.2],[336.7,-98.2],[360.7,-137.2]],"veryMuted":[[68.7,-79.2],[75.7,-78.2],[116.7,-63.2],[160.7,-42.2],[207.7,-13.2],[222.7,-2.2],[223.7,0.8],[189.7,24.8],[160.7,41.8],[116.7,62.8],[90.7,72.8],[68.7,78.8],[64.7,37.8],[64.7,-37.2]],"darkMuted":[[350.7,143.8],[350.7,147.8],[329.7,159.8],[280.7,183.8],[240.7,199.8],[166.7,221.8],[114.7,231.8],[99.7,232.8],[81.7,166.8],[69.7,92.8],[125.7,72.8],[170.7,50.8],[203.7,30.8],[233.7,8.8],[236.7,8.8],[258.7,27.8],[300.7,71.8],[329.7,109.8]],"dark":[[532.7,10.8],[555.7,41.8],[582.7,83.8],[610.7,136.8],[622.7,166.8],[581.7,203.8],[531.7,241.8],[473.7,278.8],[420.7,305.8],[417.7,285.8],[406.7,241.8],[391.7,198.8],[369.7,150.8],[411.7,122.8],[456.7,86.8],[480.7,64.8],[527.7,13.8]],"veryDark":[[358.7,158.8],[376.7,195.8],[393.7,242.8],[404.7,285.8],[408.7,312.8],[354.7,335.8],[295.7,355.8],[232.7,371.8],[164.7,382.8],[131.7,318.8],[114.7,277.8],[104.7,245.8],[162.7,235.8],[227.7,217.8],[293.7,191.8],[324.7,176.8],[355.7,158.8]]};
+const COLOURS = {"Y":{"veryPale":"#FBF5BF","pale":"#FCF196","paleMuted":"#DED7B3","vivid":"#FFE602","muted":"#BFB072","veryMuted":"#B8B389","darkMuted":"#8D8358","dark":"#87752F","veryDark":"#605624"},"O":{"veryPale":"#FBDAC3","pale":"#FBBD8C","paleMuted":"#D6BDAA","vivid":"#F7841F","muted":"#BB8C6B","veryMuted":"#AE9A8B","darkMuted":"#7E6655","dark":"#80441E","veryDark":"#503524"},"R":{"veryPale":"#FAD1D4","pale":"#FEB1AF","paleMuted":"#CAA6A8","vivid":"#EC0720","muted":"#A47470","veryMuted":"#977E80","darkMuted":"#72514F","dark":"#761315","veryDark":"#421C1C"},"M":{"veryPale":"#F6D7ED","pale":"#EBA8D4","paleMuted":"#CAAEC3","vivid":"#B02396","muted":"#A16F8D","veryMuted":"#8A7683","darkMuted":"#6F5364","dark":"#63114A","veryDark":"#310927"},"V":{"veryPale":"#C7C0E6","pale":"#A996D2","paleMuted":"#9F9AB6","vivid":"#47247B","muted":"#6D6485","veryMuted":"#6F6C79","darkMuted":"#4E485B","dark":"#2B1647","veryDark":"#28223B"},"B":{"veryPale":"#C6EDFB","pale":"#8BD9FE","paleMuted":"#8FABB8","vivid":"#0094CE","muted":"#597E90","veryMuted":"#577279","darkMuted":"#33535B","dark":"#003B50","veryDark":"#002B3B"},"T":{"veryPale":"#CBF4F3","pale":"#8CD5CE","paleMuted":"#AACCCA","vivid":"#1CB29E","muted":"#5F9491","veryMuted":"#6F9993","darkMuted":"#486E6A","dark":"#00664E","veryDark":"#0E4131"},"G":{"veryPale":"#D5F2DB","pale":"#8ACE9E","paleMuted":"#B2CABE","vivid":"#18AD53","muted":"#63957B","veryMuted":"#889F94","darkMuted":"#597567","dark":"#0B521D","veryDark":"#043B1E"},"L":{"veryPale":"#E6FCD1","pale":"#D2EEAC","paleMuted":"#C1D3B9","vivid":"#99CC33","muted":"#879F71","veryMuted":"#9BAD8D","darkMuted":"#6E7F5F","dark":"#596E32","veryDark":"#3C4C21"}};
+// Centre strip: half-width per row. Section 0 white (top edge = the sheet's rule), 1 light grey, 2 mid grey, 3 dark grey, 4 black.
+const STRIP = {"prof":[[-380.2,153.0,0],[-377.2,151.0,0],[-374.2,149.5,0],[-371.2,148.5,0],[-368.2,146.5,0],[-365.2,145.0,0],[-362.2,143.0,0],[-359.2,141.5,0],[-356.2,140.5,0],[-353.2,138.5,0],[-350.2,137.5,0],[-347.2,135.5,0],[-344.2,134.5,0],[-341.2,132.5,0],[-338.2,131.0,0],[-335.2,130.0,0],[-332.2,128.5,0],[-329.2,126.5,0],[-326.2,125.5,0],[-323.2,124.5,0],[-320.2,122.5,0],[-317.2,121.5,0],[-314.2,120.5,0],[-311.2,118.5,0],[-308.2,117.5,0],[-305.2,116.0,0],[-302.2,115.0,0],[-299.2,114.0,0],[-296.2,112.5,0],[-293.2,111.0,0],[-290.2,110.0,0],[-287.2,108.5,0],[-284.2,107.0,0],[-281.2,106.5,0],[-278.2,105.5,0],[-275.2,104.0,0],[-272.2,103.0,0],[-269.2,101.5,0],[-266.2,100.5,0],[-263.2,99.5,0],[-260.2,98.5,0],[-257.2,97.5,0],[-254.2,96.5,0],[-251.2,95.5,0],[-248.2,94.5,0],[-233.2,87.0,1],[-230.2,86.5,1],[-227.2,85.5,1],[-224.2,84.5,1],[-221.2,84.0,1],[-218.2,83.0,1],[-215.2,82.0,1],[-212.2,81.0,1],[-209.2,80.5,1],[-206.2,79.5,1],[-203.2,79.0,1],[-200.2,78.0,1],[-197.2,77.0,1],[-194.2,76.5,1],[-191.2,75.5,1],[-188.2,75.0,1],[-185.2,74.0,1],[-182.2,73.5,1],[-179.2,73.0,1],[-176.2,72.0,1],[-173.2,71.5,1],[-170.2,70.5,1],[-167.2,70.0,1],[-164.2,69.5,1],[-161.2,69.0,1],[-158.2,68.0,1],[-155.2,67.5,1],[-152.2,67.0,1],[-149.2,66.5,1],[-146.2,66.0,1],[-143.2,65.0,1],[-140.2,64.5,1],[-137.2,64.0,1],[-134.2,63.5,1],[-131.2,63.0,1],[-128.2,62.5,1],[-125.2,62.0,1],[-122.2,61.5,1],[-119.2,61.0,1],[-116.2,61.0,1],[-113.2,60.5,1],[-110.2,60.0,1],[-107.2,59.5,1],[-104.2,59.0,1],[-101.2,58.5,1],[-98.2,58.5,1],[-95.2,58.0,1],[-81.2,56.5,2],[-78.2,56.0,2],[-75.2,55.5,2],[-72.2,55.5,2],[-69.2,55.5,2],[-66.2,55.0,2],[-63.2,54.5,2],[-60.2,54.5,2],[-57.2,54.5,2],[-54.2,54.0,2],[-51.2,54.0,2],[-48.2,53.5,2],[-45.2,53.5,2],[-42.2,53.5,2],[-39.2,53.0,2],[-36.2,53.0,2],[-33.2,53.0,2],[-30.2,52.5,2],[-27.2,52.5,2],[-24.2,52.5,2],[-21.2,52.5,2],[-18.2,52.5,2],[-15.2,52.5,2],[-12.2,52.5,2],[-9.2,52.5,2],[-6.2,52.0,2],[-3.2,52.0,2],[-0.2,52.0,2],[2.8,52.0,2],[5.8,52.0,2],[8.8,52.5,2],[11.8,52.5,2],[14.8,52.5,2],[17.8,52.5,2],[20.8,52.5,2],[23.8,52.5,2],[26.8,52.5,2],[29.8,52.5,2],[32.8,52.5,2],[35.8,53.0,2],[38.8,53.0,2],[41.8,53.5,2],[44.8,53.5,2],[47.8,53.5,2],[50.8,53.5,2],[53.8,54.0,2],[56.8,54.0,2],[59.8,54.5,2],[62.8,54.5,2],[65.8,55.0,2],[68.8,55.0,2],[71.8,55.5,2],[74.8,55.5,2],[77.8,56.0,2],[80.8,56.0,2],[94.8,57.5,3],[97.8,58.0,3],[100.8,58.5,3],[103.8,59.0,3],[106.8,59.5,3],[109.8,59.5,3],[112.8,60.0,3],[115.8,60.5,3],[118.8,61.0,3],[121.8,61.5,3],[124.8,62.0,3],[127.8,62.5,3],[130.8,63.0,3],[133.8,63.5,3],[136.8,64.0,3],[139.8,64.5,3],[142.8,65.0,3],[145.8,65.5,3],[148.8,66.0,3],[151.8,66.5,3],[154.8,67.5,3],[157.8,68.0,3],[160.8,68.5,3],[163.8,69.0,3],[166.8,69.5,3],[169.8,70.5,3],[172.8,71.0,3],[175.8,71.5,3],[178.8,72.5,3],[181.8,73.0,3],[184.8,74.0,3],[187.8,74.5,3],[190.8,75.5,3],[193.8,76.0,3],[196.8,77.0,3],[199.8,77.5,3],[202.8,78.5,3],[205.8,79.5,3],[208.8,80.0,3],[211.8,80.5,3],[214.8,81.5,3],[217.8,82.5,3],[220.8,83.5,3],[223.8,84.5,3],[226.8,85.0,3],[229.8,86.0,3],[232.8,86.5,3],[247.8,91.5,4],[250.8,92.5,4],[253.8,93.5,4],[256.8,94.5,4],[259.8,95.5,4],[262.8,97.0,4],[265.8,98.0,4],[268.8,99.0,4],[271.8,100.0,4],[274.8,101.0,4],[277.8,102.5,4],[280.8,103.5,4],[283.8,104.5,4],[286.8,105.5,4],[289.8,107.0,4],[292.8,108.0,4],[295.8,109.5,4],[298.8,110.5,4],[301.8,111.5,4],[304.8,113.0,4],[307.8,114.0,4],[310.8,115.5,4],[313.8,116.5,4],[316.8,118.0,4],[319.8,119.5,4],[322.8,120.5,4],[325.8,122.0,4],[328.8,123.5,4],[331.8,124.5,4],[334.8,126.0,4],[337.8,127.5,4],[340.8,129.0,4],[343.8,130.5,4],[346.8,132.0,4],[349.8,133.5,4],[352.8,134.5,4],[355.8,136.5,4],[358.8,138.0,4],[361.8,139.5,4],[364.8,141.0,4],[367.8,142.5,4],[370.8,144.0,4],[373.8,145.5,4],[376.8,147.5,4],[379.8,149.0,4],[382.8,150.0,4]],"cols":["#FFFFFF","#B8BBBA","#7E8080","#515151","#010000"]};
+const SHEET = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, { chips: TONE_ORDER.map(t => ({ t, hex: c[t], p: GEOM[t] })) }]));
+
+// Order around the model: yellow, orange, red, magenta, violet, blue, turquoise, green, lime.
+const HUES = [['Y','Yellow'],['O','Orange'],['R','Red'],['M','Magenta'],['V','Violet'],['B','Blue'],['T','Turquoise'],['G','Green'],['L','Lime']]
+  .map(([key, name]) => ({ key, name, chips: SHEET[key].chips }));
+
+/* ---------- Colour helpers ---------- */
+const hexToRgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16) / 255);
+function srgbToLab([r, g, b]) {
+  const lin = c => c <= 0.04045 ? c/12.92 : ((c + 0.055)/1.055) ** 2.4;
+  const R = lin(r), G = lin(g), B = lin(b);
+  const X = (0.4124564*R + 0.3575761*G + 0.1804375*B) / 0.95047;
+  const Y =  0.2126729*R + 0.7151522*G + 0.0721750*B;
+  const Z = (0.0193339*R + 0.1191920*G + 0.9503041*B) / 1.08883;
+  const f = t => t > 216/24389 ? Math.cbrt(t) : (24389/27*t + 16)/116;
+  const fx = f(X), fy = f(Y), fz = f(Z);
+  return [116*fy - 16, 500*(fx - fy), 200*(fy - fz)];
+}
+
+/* ---------- Scene ---------- */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Linear output + unlit materials: the colour value we set is exactly the pixel written.
+renderer.outputEncoding = THREE.LinearEncoding;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 300);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 3; controls.maxDistance = 40;
+controls.autoRotateSpeed = 1.2;
+
+const S = 1/130;                              // sheet px -> scene units
+const HALF_T = 0.012;                         // half card thickness
+const Y = y => -y * S;                        // sheet y (down from mid grey) -> scene y (up)
+const N = HUES.length, STEP = Math.PI*2/N;
+const hueAngle = k => k*STEP;
+
+// Clean a traced outline: scene units, no repeated points, counter-clockwise.
+function outline(p) {
+  let pts = p.map(([d, y]) => new THREE.Vector2(d*S, Y(y)));
+  pts = pts.filter((v, i) => v.distanceTo(pts[(i + 1) % pts.length]) > 1e-6);
+  if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+  return pts;
+}
+// Make a flat geometry face the other way (-z) without moving it.
+function flipWinding(g) {
+  const a = g.index.array;
+  for (let i = 0; i < a.length; i += 3) { const t = a[i+1]; a[i+1] = a[i+2]; a[i+2] = t; }
+  g.index.needsUpdate = true;
+}
+
+const chips = [], labels = [], fins = [];
+
+// White between the chips, as on the printed sheets. Each chip is grown slightly into its gaps so the white
+// lines are 0.8x the printed gap width; behind each chip sits a white card that fills the gaps it faces and
+// leaves a thin white rim (also 0.8x) on the plane's outside edge.
+const CHIP_GROW = 0.008, RIM = 0.028, FILL = 0.13;
+const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+function offsetOutline(P, amt) {               // P counter-clockwise; amt(i, point, normal) -> distance
+  const n = P.length;
+  return P.map((b, i) => {
+    const a = P[(i - 1 + n) % n], c = P[(i + 1) % n];
+    const chord = c.clone().sub(a).normalize(), nrm = new THREE.Vector2(chord.y, -chord.x);
+    const e1 = b.clone().sub(a).normalize(), e2 = c.clone().sub(b).normalize();
+    const k = Math.min(2, 1/Math.max(0.5, Math.sqrt((1 + e1.dot(e2))/2)));
+    return b.clone().addScaledVector(nrm, amt(i, b, nrm)*k);
+  });
+}
+function evenOutline(P, step) {               // evenly spaced points, so gap tests see every edge
+  const out = [];
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], m = Math.max(1, Math.ceil(a.distanceTo(b)/step));
+    for (let j = 0; j < m; j++) out.push(a.clone().lerp(b, j/m));
+  }
+  return out;
+}
+function whiteCard(P, others) {
+  const q = new THREE.Vector2();
+  return offsetOutline(P, (i, b, nrm) => {
+    q.copy(b).addScaledVector(nrm, 0.09);       // a step across the gap: what is there?
+    const near = others.filter(O => O.some(v => v.distanceToSquared(q) < 0.16*0.16)).length;
+    return near >= 2 || others.some(O => O.some(v => v.distanceToSquared(q) < 0.06*0.06)) ? FILL : RIM;
+  });
+}
+
+
+// Fin f is hue f's plane: the same hue on both faces. Chips are one-sided, so neither face shows through.
+for (let f = 0; f < N; f++) {
+  const fin = new THREE.Group();
+  fin.userData = { home: hueAngle(f), angle: hueAngle(f), target: hueAngle(f) };
+  scene.add(fin); fins.push(fin);
+  HUES[f].chips.forEach(ch => {
+    const pts = offsetOutline(outline(ch.p), () => CHIP_GROW), rgb = hexToRgb(ch.hex);
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...rgb), side: THREE.FrontSide });
+    let first = null;
+    [1, -1].forEach(side => {
+      const g = new THREE.ShapeGeometry(new THREE.Shape(pts));
+      if (side < 0) flipWinding(g);
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.position.z = side*HALF_T/2;
+      mesh.userData = { hi: f, tone: ch.t, hex: ch.hex, rgb, pts };
+      if (first) { first.userData.twin = mesh; mesh.userData.twin = first; } else first = mesh;
+      fin.add(mesh); chips.push(mesh);
+    });
+  });
+  // White cards sit midway between the chip's two faces, so the chips cover them from both sides.
+  const mine = chips.filter(c => c.userData.hi === f && c.position.z > 0);
+  const even = mine.map(c => evenOutline(c.userData.pts, 0.02));
+  mine.forEach((c, i) => {
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(whiteCard(even[i], even.filter((_, j) => j !== i)))), whiteMat);
+    fin.add(w); c.userData.white = c.userData.twin.userData.white = w;
+  });
+}
+
+// Centre axis: the sheet's centre strip turned into a column of five sections (white, light grey, mid grey,
+// dark grey, black), each following the strip's half-width at every height, with the sheet's gaps between them.
+{
+  STRIP.cols.forEach((hex, k) => {
+    const rows = STRIP.prof.filter(r => r[2] === k).sort((a, b) => a[0] - b[0]);
+    if (!rows.length) return;
+    const pts = [new THREE.Vector2(0, Y(rows[0][0]))];
+    rows.forEach(([y, r]) => pts.push(new THREE.Vector2(r*S, Y(y))));
+    pts.push(new THREE.Vector2(0, Y(rows[rows.length - 1][0])));
+    pts.reverse();                                  // bottom -> top for LatheGeometry
+    const mesh = new THREE.Mesh(new THREE.LatheGeometry(pts, 96), new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide }));
+    scene.add(mesh);
+    if (k === 0) {                                  // fine grey rim on the white section so it reads against light surrounds
+      const top = rows[0];
+      const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
+        Array.from({ length: 96 }, (_, i) => new THREE.Vector3(top[1]*S*Math.cos(i/96*Math.PI*2), Y(top[0]), top[1]*S*Math.sin(i/96*Math.PI*2)))),
+        new THREE.LineBasicMaterial({ color: 0xbbbbbb }));
+      scene.add(ring);
+    }
+  });
+}
+
+// Hue labels: shaded balls in each hue's vivid colour, sitting beyond the vivid chip.
+// Only the balls are lit (the chips stay unlit): a soft ambient light plus a light that travels with the camera.
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+{ // light from the upper left, well off the line of sight, so each ball's highlight sits near its upper-left edge, clear of the letter
+const camLight = new THREE.DirectionalLight(0xffffff, 0.62); camLight.position.set(-1, 1, 0.35); camLight.target.position.set(0, 0, 0); camera.add(camLight, camLight.target); scene.add(camera); }
+const BALL_R = 0.405;                          // balls 0.81 across (1.5x the first 0.54 balls)
+const ballGeo = new THREE.SphereGeometry(BALL_R, 48, 32);
+const LABEL_FONT = '"REM", Arial, sans-serif';
+const labelRedraws = [];
+function makeLabel(text, hex) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const x = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+  const rgb = hexToRgb(hex), ink = '#ffffff';   // white letters on every ball
+  const draw = () => {
+    x.clearRect(0, 0, 128, 128);
+    x.fillStyle = ink; x.font = `600 64px ${LABEL_FONT}`;
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 64, 68);
+    tex.needsUpdate = true;
+  };
+  draw(); labelRedraws.push(draw);
+  const letter = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, depthWrite: false, transparent: true }));
+  letter.scale.set(0.63, 0.63, 1); letter.renderOrder = 10; scene.add(letter);
+  const ball = new THREE.Mesh(ballGeo, new THREE.MeshPhongMaterial({ color: new THREE.Color(...rgb), shininess: 50, specular: 0x2a2a2a }));
+  const g = new THREE.Group(); g.add(ball); g.userData.letter = letter;
+  return g;
+}
+const _toCam = new THREE.Vector3(), _fwd = new THREE.Vector3();
+function placeLetters() {                      // keep each letter on the face of its ball nearest the viewer
+  labels.forEach(l => { const t = l.userData.letter;
+    _toCam.copy(camera.position).sub(l.position).normalize();
+    // keep the letter's flat sprite clear of its ball, even near the screen's edge
+    camera.getWorldDirection(_fwd); t.position.copy(l.position).addScaledVector(_toCam, BALL_R*1.02/Math.max(0.3, -_fwd.dot(_toCam)));
+    t.visible = isShown(l); });
+}
+
+// A thin line joining the hue labels: a smooth closed loop through the centre of every ball.
+const RING_N = 360;
+const ring = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(RING_N*3), 3)),
+  new THREE.LineBasicMaterial({ color: 0x3a3a3a }));
+scene.add(ring);
+function placeRing() {                         // shown only when every label is (hidden for a single hue plane)
+  ring.visible = labels.length > 2 && labels.every(l => l.visible);
+  if (!ring.visible) return;
+  const curve = new THREE.CatmullRomCurve3(labels.map(l => l.position.clone()), true, 'centripetal');
+  const pos = ring.geometry.attributes.position.array;
+  curve.getSpacedPoints(RING_N).slice(0, RING_N).forEach((p, i) => { pos[i*3] = p.x; pos[i*3 + 1] = p.y; pos[i*3 + 2] = p.z; });
+  ring.geometry.attributes.position.needsUpdate = true; ring.geometry.computeBoundingSphere();
+}
+HUES.forEach((H, k) => {
+  const v = H.chips.find(c => c.t === 'vivid').p;
+  const maxD = Math.max(...v.map(q => q[0]));
+  const ys = v.map(q => q[1]);
+  const lab = makeLabel(H.key, H.chips.find(c => c.t === 'vivid').hex);
+  const letter = lab.userData.letter;
+  lab.userData = { letter, k, r: (maxD + 90)*S + 0.135, y: Y((Math.min(...ys) + Math.max(...ys))/2) };
+  scene.add(lab); labels.push(lab);
+});
+if (document.fonts && document.fonts.load) {
+  document.fonts.load(`600 64px ${LABEL_FONT}`).then(() => labelRedraws.forEach(f => f())).catch(() => {});
+}
+
+/* ---------- Selection highlight ---------- */
+// A solid 3D frame that follows the chip's outline: the border is extruded through the fin so it
+// wraps the chip's edges and stands slightly proud of both faces. Filled, so it stays solid at any zoom.
+const hlMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+const HL_W = 0.028;   // border width in scene units
+const HL_D = 0.07;    // frame depth, front to back (the fin itself is 0.024)
+function frameGeo(pts) {
+  // Build the frame directly as a band of quads around the (counter-clockwise) outline: front and back
+  // faces plus inner and outer walls. Each point moves outward along the normal of its neighbours'
+  // chord, mitred at real corners, so the traced outlines' tiny pixel steps can't break it.
+  const n = pts.length, outer = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
+    const chord = c.clone().sub(a).normalize();
+    const nrm = new THREE.Vector2(chord.y, -chord.x);
+    const e1 = b.clone().sub(a).normalize(), e2 = c.clone().sub(b).normalize();
+    const k = Math.min(2, 1 / Math.max(0.5, Math.sqrt((1 + e1.dot(e2)) / 2)));
+    outer.push(b.clone().addScaledVector(nrm, HL_W * k));
+  }
+  const zf = HL_D/2, zb = -HL_D/2, pos = [];
+  const quad = (p, q, r, s) => pos.push(...p, ...q, ...r, ...p, ...r, ...s);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, I = pts[i], J = pts[j], O = outer[i], P = outer[j];
+    quad([I.x, I.y, zf], [O.x, O.y, zf], [P.x, P.y, zf], [J.x, J.y, zf]);   // front face
+    quad([I.x, I.y, zb], [J.x, J.y, zb], [P.x, P.y, zb], [O.x, O.y, zb]);   // back face
+    quad([O.x, O.y, zf], [O.x, O.y, zb], [P.x, P.y, zb], [P.x, P.y, zf]);   // outer wall
+    quad([I.x, I.y, zf], [J.x, J.y, zf], [J.x, J.y, zb], [I.x, I.y, zb]);   // inner wall
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+const hl = new THREE.Mesh(new THREE.BufferGeometry(), hlMat);
+hl.visible = false; scene.add(hl);
+
+/* ---------- UI ---------- */
+const state = { hue: null, tone: null, labels: true, selected: null };
+const $ = id => document.getElementById(id);
+
+// Descriptor first, then the hue, in title case: "Dark Blue", "Pale Yellow".
+const titleCase = s => s.replace(/\b\w/g, c => c.toUpperCase());
+const colorName = u => `${titleCase(TONES[u.tone].name)} ${HUES[u.hi].name}`;
+function select(mesh) {
+  state.selected = mesh;
+  const u = mesh.userData, T = TONES[u.tone];
+  $('swatch').style.background = u.hex;
+  $('notation').textContent = colorName(u);
+  $('toneDesc').textContent = T.desc;
+  $('copyHex').textContent = u.hex;
+  $('rgb').textContent = u.rgb.map(c => Math.round(c*255)).join(', ');
+  { // HSB (also called HSV): hue in degrees, saturation and brightness in percent
+    const [cr, cg, cb] = u.rgb, mx = Math.max(cr, cg, cb), mn = Math.min(cr, cg, cb), dl = mx - mn;
+    let hh = 0;
+    if (dl) { hh = mx === cr ? ((cg - cb)/dl) % 6 : mx === cg ? (cb - cr)/dl + 2 : (cr - cg)/dl + 4; hh = (hh*60 + 360) % 360; }
+    $('hsb').textContent = `${Math.round(hh)}°, ${Math.round(mx ? dl/mx*100 : 0)}%, ${Math.round(mx*100)}%`;
+  }
+  const [L, a, b] = srgbToLab(u.rgb);
+  $('lab').textContent = `${L.toFixed(1)}, ${a.toFixed(1)}, ${b.toFixed(1)}`;
+  const C = Math.hypot(a, b), h = (Math.atan2(b, a)*180/Math.PI + 360) % 360;
+  $('lch').textContent = `${L.toFixed(1)}, ${C.toFixed(1)}, ${Math.round(h)}°`;
+  if (!u.frame) { u.frame = frameGeo(u.pts); if (u.twin) u.twin.userData.frame = u.frame; }
+  placeHighlight();
+}
+function placeHighlight() { updateHighlightFacing(); }
+// The frame wraps the chip and its same-colour twin on the other face, so it shows from both sides.
+const _s = new THREE.Vector3();
+function updateHighlightFacing() {
+  const m = state.selected;
+  if (!m || !isShown(m)) { hl.visible = false; return; }
+  const fin = m.parent;
+  fin.updateWorldMatrix(true, false);
+  fin.matrixWorld.decompose(hl.position, hl.quaternion, _s);
+  hl.geometry = m.userData.frame;
+  hl.visible = true;
+}
+function isShown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+
+$('copyHex').addEventListener('click', () => {
+  const t = $('copyHex').textContent;
+  const done = () => { $('copyHex').textContent = 'Copied'; setTimeout(() => { $('copyHex').textContent = t; }, 900); };
+  try { navigator.clipboard.writeText(t).then(done).catch(() => {}); } catch (e) {}
+});
+
+// Hue buttons
+const vividOf = H => H.chips.find(c => c.t === 'vivid').hex;
+const allBtn = document.createElement('button'); allBtn.type = 'button';
+allBtn.innerHTML = `<i style="background:linear-gradient(90deg,${HUES.map(vividOf).join(',')})"></i>All`;
+allBtn.setAttribute('aria-pressed', 'true'); allBtn.onclick = () => setHue(null); $('hueBtns').appendChild(allBtn);
+const hueBtns = HUES.map((H, k) => {
+  const b = document.createElement('button'); b.type = 'button';
+  b.innerHTML = `<i style="background:${vividOf(H)}"></i>${H.name}`;
+  b.setAttribute('aria-pressed', 'false'); b.onclick = () => setHue(state.hue === k ? null : k);
+  $('hueBtns').appendChild(b); return b;
+});
+function setHue(k) {
+  state.hue = k;
+  allBtn.setAttribute('aria-pressed', String(k == null));
+  hueBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
+  applyVisibility();
+  if (k != null) {
+    setSpin(false);
+    // look straight at the plane, centred on it
+    const a = hueAngle(k), mid = 3.0;
+    flyTo({ theta: -a, phi: Math.PI/2 - 0.06, r: 18, target: new THREE.Vector3(mid*Math.cos(a), 0, mid*Math.sin(a)) });
+    if (state.selected && state.selected.userData.hi !== k) {
+      const t = state.selected.userData.tone;
+      const m = chips.find(c => c.userData.hi === k && c.userData.tone === t && isShown(c));
+      if (m) select(m);
+    }
+  } else flyTo({ ...HOME, target: true });
+}
+
+// Tone buttons
+const toneAll = document.createElement('button'); toneAll.type = 'button'; toneAll.textContent = 'All variations';
+toneAll.setAttribute('aria-pressed', 'true'); toneAll.onclick = () => setTone(null); $('toneBtns').appendChild(toneAll);
+const toneBtns = TONE_ORDER.map(t => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = TONES[t].name;
+  b.setAttribute('aria-pressed', 'false'); b.onclick = () => setTone(state.tone === t ? null : t);
+  $('toneBtns').appendChild(b); return b;
+});
+function setTone(t) {
+  state.tone = t;
+  toneAll.setAttribute('aria-pressed', String(t == null));
+  toneBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(TONE_ORDER[i] === t)));
+  applyVisibility();
+  if (t && state.selected && state.selected.userData.tone !== t) {
+    const hi = state.selected.userData.hi;
+    const m = chips.find(c => c.userData.hi === hi && c.userData.tone === t && isShown(c));
+    if (m) select(m);
+  }
+}
+function applyVisibility() {
+  fins.forEach((fin, f) => { fin.visible = state.hue == null || f === state.hue; });
+  chips.forEach(c => {
+    const u = c.userData;
+    c.visible = (state.tone == null || u.tone === state.tone) && (state.hue == null || u.hi === state.hue);
+    if (u.white) u.white.visible = c.visible;
+  });
+  labels.forEach(l => { l.visible = state.labels && (state.hue == null || l.userData.k === state.hue); });
+  placeHighlight();
+}
+
+// Surround
+const BGS = [['Light grey', 0xd2d2d2, 0x000000], ['Mid grey', 0x777777, 0xffffff]];
+const bgBtns = BGS.map(([name], i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+  b.onclick = () => setBg(i); $('bgBtns').appendChild(b); return b;
+});
+function setBg(i) {
+  scene.background = new THREE.Color(BGS[i][1]);
+  // Outline colour follows the surround: black on light grey, white on mid grey.
+  hlMat.color.set(BGS[i][2]);
+  bgBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+}
+setBg(0);
+$('tLabels').onclick = () => {
+  state.labels = !state.labels; $('tLabels').setAttribute('aria-pressed', String(state.labels)); applyVisibility();
+};
+
+/* ---------- Camera ---------- */
+const HOME = { theta: 0.5, phi: 1.2, r: 25 };
+function setCam({ theta, phi, r }) {
+  camera.position.set(r*Math.sin(phi)*Math.sin(theta), r*Math.cos(phi), r*Math.sin(phi)*Math.cos(theta)).add(controls.target);
+  camera.lookAt(controls.target);
+}
+setCam(HOME);
+let tween = null;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flyTo(to) {
+  const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  const from = { theta: sph.theta, phi: sph.phi, r: sph.radius, t: controls.target.clone() };
+  const dest = { theta: to.theta ?? from.theta, phi: to.phi ?? from.phi, r: to.r ?? from.r };
+  let d = dest.theta - from.theta; d = ((d + Math.PI) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI) - Math.PI;
+  dest.theta = from.theta + d;
+  tween = { from, dest, t0: performance.now(), dur: reduceMotion ? 1 : 800, toTarget: to.target ? (to.target === true ? new THREE.Vector3() : to.target) : null };
+}
+function stepTween(now) {
+  if (!tween) return;
+  const t = Math.min(1, (now - tween.t0)/tween.dur);
+  const e = t < 0.5 ? 4*t*t*t : 1 - (-2*t + 2)**3/2;
+  const f = tween.from, d = tween.dest;
+  if (tween.toTarget) controls.target.copy(f.t).lerp(tween.toTarget, e);
+  setCam({ theta: f.theta + (d.theta - f.theta)*e, phi: f.phi + (d.phi - f.phi)*e, r: f.r + (d.r - f.r)*e });
+  if (t >= 1) tween = null;
+}
+$('vReset').onclick = () => flyTo({ ...HOME, target: true });
+$('vTop').onclick = () => flyTo({ phi: 0.0001, r: 24, target: true });
+$('vSide').onclick = () => flyTo({ phi: Math.PI/2 - 0.02, target: true });
+function setSpin(on) { controls.autoRotate = on; $('vSpin').setAttribute('aria-pressed', String(on)); }
+$('vSpin').onclick = () => setSpin(!controls.autoRotate);
+controls.addEventListener('start', () => { tween = null; renderer.domElement.classList.add('dragging'); });
+controls.addEventListener('end', () => renderer.domElement.classList.remove('dragging'));
+setSpin(!reduceMotion);
+
+/* ---------- Fins and labels ---------- */
+function stepFins(dt) {
+  fins.forEach(fin => {
+    const u = fin.userData;
+    const diff = u.target - u.angle;
+    u.angle = Math.abs(diff) > 1e-4 ? u.angle + (reduceMotion ? diff : diff*Math.min(1, dt*7)) : u.target;
+    fin.rotation.y = -u.angle;
+  });
+  labels.forEach(l => {
+    const a = hueAngle(l.userData.k), r = l.userData.r;
+    l.position.set(r*Math.cos(a), l.userData.y, r*Math.sin(a));
+  });
+}
+
+/* ---------- Picking ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tipEl = $('tip');
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left)/r.width)*2 - 1, -((ev.clientY - r.top)/r.height)*2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(chips.filter(isShown), false)[0];
+  return hit ? hit.object : null;
+}
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; $('hint').hidden = true; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {
+    const m = pick(e); if (m) { select(m); setSpin(false); }
+  }
+  down = null;
+});
+let pendingMove = null;
+renderer.domElement.addEventListener('pointermove', e => { pendingMove = e; });
+renderer.domElement.addEventListener('pointerleave', () => { pendingMove = null; tipEl.hidden = true; renderer.domElement.classList.remove('over'); });
+function hover() {
+  if (!pendingMove) return;
+  const e = pendingMove; pendingMove = null;
+  if (e.buttons) { tipEl.hidden = true; return; }
+  const m = pick(e);
+  renderer.domElement.classList.toggle('over', !!m);
+  if (!m) { tipEl.hidden = true; return; }
+  const u = m.userData;
+  tipEl.textContent = `${colorName(u)}  ${u.hex}`;
+  const r = stage.getBoundingClientRect();
+  tipEl.style.left = (e.clientX - r.left) + 'px'; tipEl.style.top = (e.clientY - r.top) + 'px';
+  tipEl.hidden = false;
+}
+
+/* ---------- Loop ---------- */
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w/h;
+  camera.fov = w/h < 1 ? 30/Math.max(0.55, w/h) : 30;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+let last = performance.now();
+const _lastCam = new THREE.Vector3(), _lastQ = new THREE.Quaternion();
+let _movedAt = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  stepTween(now);
+  if (!tween) controls.update();
+  stepFins(dt);
+  placeLetters(); placeRing();
+  // Hide the selection outline while the view is moving (spin, drag, zoom, camera glide);
+  // show it again once the camera has been still for a short moment.
+  if (_lastCam.distanceToSquared(camera.position) > 1e-8 || _lastQ.angleTo(camera.quaternion) > 1e-5) _movedAt = now;
+  _lastCam.copy(camera.position); _lastQ.copy(camera.quaternion);
+  if (now - _movedAt < 200) hl.visible = false;
+  else if (state.selected) updateHighlightFacing();
+  hover();
+  renderer.render(scene, camera);
+}
+applyVisibility();
+requestAnimationFrame(loop);
+select(chips.find(c => c.userData.hi === 2 && c.userData.tone === 'vivid'));
+})();
+</script>

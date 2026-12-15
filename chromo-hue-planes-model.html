@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CHROMO Hue Planes Model</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=REM:wght@400;500;600&display=swap">
+<style>
+/* Layout: one-screen instrument. 3D stage on the left, chip card + controls on the right; stacks on phones.
+   UI neutrals are true greys on purpose: a colour-teaching tool should not tint the viewer's judgment. */
+:root {
+  --bg: #ececec;
+  --panel: #f8f8f8;
+  --fg: #1c1c1c;
+  --muted: #5f5f5f;
+  --line: #d2d2d2;
+  --chip: #ffffff;
+  --accent: #1c1c1c;
+  --accent-fg: #ffffff;
+  --font-display: "REM", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "REM", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161616; --panel: #202020; --fg: #ececec; --muted: #a3a3a3; --line: #383838;
+    --chip: #2a2a2a; --accent: #ececec; --accent-fg: #161616; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161616; --panel: #202020; --fg: #ececec; --muted: #a3a3a3; --line: #383838;
+  --chip: #2a2a2a; --accent: #ececec; --accent-fg: #161616; color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+  box-sizing: border-box;
+  display: grid; grid-template-rows: auto 1fr; gap: 12px; overflow: hidden;
+}
+header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-size: 1.5rem; margin: 0; letter-spacing: 0.04em; text-transform: uppercase; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; min-height: 0; }
+#stage { position: relative; border-radius: 10px; overflow: hidden; min-height: 0; border: 1px solid var(--line); }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#stage canvas.dragging { cursor: grabbing; }
+#stage canvas.over { cursor: pointer; }
+#tip {
+  position: absolute; pointer-events: none; padding: 4px 8px; border-radius: 6px;
+  background: rgba(20,20,20,.86); color: #fff; font: 500 12px var(--font-mono); white-space: nowrap;
+  transform: translate(12px, 12px);
+}
+.viewbar { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+.hint {
+  position: absolute; left: 10px; bottom: 10px; font-size: 12px; padding: 4px 8px; border-radius: 6px;
+  background: rgba(20,20,20,.6); color: #fff;
+}
+aside {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-y: auto; min-height: 0;
+  padding: 16px; display: flex; flex-direction: column; gap: 18px;
+}
+.eyebrow { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.specimen { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 14px; align-items: start; }
+#swatch { width: 96px; height: 120px; border-radius: 2px; border: 6px solid #ffffff; box-shadow: 0 0 0 1px var(--line); box-sizing: border-box; }
+#notation { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.05; margin: 2px 0 4px; }
+#toneDesc { color: var(--muted); margin: 0 0 10px; line-height: 1.4; }
+dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; margin: 0; font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.lab-values { margin-top: 12px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+button {
+  font: 500 12.5px var(--font-body); color: var(--fg); background: var(--chip); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.viewbar button { background: rgba(255,255,255,.88); color: #1c1c1c; border-color: rgba(0,0,0,.12); }
+.viewbar button[aria-pressed="true"] { background: #1c1c1c; color: #fff; }
+.hues { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 6px; }
+.hues button { padding: 5px 2px; display: grid; justify-items: center; gap: 4px; font-size: 11.5px; }
+.hues i { display: block; width: 100%; height: 14px; border-radius: 2px; }
+.tones { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.tones button { text-align: left; }
+.tones button:first-child { grid-column: 1 / -1; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+.note a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
+.note a:hover { text-decoration-thickness: 2px; }
+.note a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 2px; }
+@media (max-width: 820px) {
+  body { height: auto; overflow: visible; display: flex; flex-direction: column; }
+  main { grid-template-columns: minmax(0,1fr); }
+  #stage { height: 62vh; min-height: 340px; }
+  aside { overflow: visible; }
+}
+</style>
+
+<header>
+  <h1>CHROMO Hue Planes Model</h1>
+  <p>Nine hue planes of four colours each, around a white, grey and black axis. Drag to spin, scroll or pinch to zoom, click a colour to inspect it.</p>
+</header>
+<main>
+  <div id="stage">
+    <div class="viewbar" role="group" aria-label="Camera">
+      <button id="vReset" type="button">Front</button>
+      <button id="vTop" type="button">Top</button>
+      <button id="vSide" type="button">Level</button>
+      <button id="vSpin" type="button" aria-pressed="false">Auto-spin</button>
+    </div>
+    <div id="tip" hidden></div>
+    <div class="hint" id="hint">Drag to rotate · Scroll to zoom · Right-drag to pan</div>
+  </div>
+  <aside>
+    <section aria-labelledby="selH">
+      <p class="eyebrow" id="selH">Selected colour</p>
+      <div class="specimen">
+        <div id="swatch"></div>
+        <div style="min-width:0">
+          <div id="notation">—</div>
+          <p id="toneDesc"></p>
+          <dl>
+            <dt>HEX</dt><dd><button id="copyHex" type="button" title="Copy hex" style="padding:1px 6px;font-family:var(--font-mono)">—</button></dd>
+            <dt>RGB</dt><dd id="rgb">—</dd>
+            <dt>HSB</dt><dd id="hsb">—</dd>
+          </dl>
+        </div>
+      </div>
+      <dl class="lab-values">
+        <dt>L*a*b*</dt><dd id="lab">—</dd>
+        <dt>L*C*h</dt><dd id="lch">—</dd>
+      </dl>
+    </section>
+
+    <section>
+      <p class="eyebrow">Open a hue plane</p>
+      <div class="hues" id="hueBtns"></div>
+      <p class="note" style="margin-top:8px">Shows only that hue's plane and turns it to face you, with the axis beside it.</p>
+    </section>
+
+    <section>
+      <p class="eyebrow">Show one variation</p>
+      <div class="tones" id="toneBtns"></div>
+      <p class="note" style="margin-top:8px">Shows the same variation across every hue, for example all the muted colours.</p>
+    </section>
+
+    <section>
+      <p class="eyebrow">Surround</p>
+      <div class="row" id="bgBtns"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="tLabels" type="button" aria-pressed="true">Hue labels</button>
+      </div>
+      <p class="note" style="margin-top:8px">Colour models designed for the Colour Literacy Project. <a href="https://www.colourliteracy.org" target="_blank" rel="noopener">www.colourliteracy.org</a></p>
+    </section>
+
+    <p class="note">Every chip shape is traced from the Chromo Hue Planes model sheet (CLP-260831). The vivid, pale, muted and dark colours are the matching CHROMO Hue Planes Model - 9 Hues x 9 colours (CHROMO Character Model B, Lab D50 converted to sRGB), drawn without lighting. Chips sit on white, with the white lines between them at 0.8× the printed gap width.</p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+const TONES = {
+  vivid:       { name: 'Vivid',       desc: 'The hue at full strength, on the outer edge of the plane.' },
+  pale:        { name: 'Pale',        desc: 'The hue lightened with white.' },
+  muted:       { name: 'Muted',       desc: 'The hue greyed: mixed with a grey of similar lightness.' },
+  dark:        { name: 'Dark',        desc: 'The hue darkened with black.' },
+  veryPale:    { name: 'Very pale',   desc: 'A trace of the hue in near-white.' },
+  paleMuted:   { name: 'Pale muted',  desc: 'The hue in a light grey.' },
+  veryMuted:   { name: 'Very muted',  desc: 'A trace of the hue in a middle grey.' },
+  darkMuted:   { name: 'Dark muted',  desc: 'The hue in a dark grey.' },
+  veryDark:    { name: 'Very dark',   desc: 'A trace of the hue in near-black.' },
+};
+const TONE_ORDER = ['vivid', 'pale', 'muted', 'dark'];
+
+/* ---------- Model data, traced from the sheet ---------- */
+// From CLP-260831_Hue-Planes-Model-2of2.pdf (Adobe RGB converted to sRGB). Units: sheet px; d = distance from axis, y = down from strip top.
+const SHEET4 = {
+  Y: [{t:'vivid',hex:'#FFE602',src:'9x9 match',p:[[594.0,205.5],[582.0,230.5],[561.0,267.5],[518.0,333.5],[478.0,385.5],[444.0,423.5],[427.0,440.5],[475.0,489.5],[516.0,539.5],[558.0,599.5],[587.0,647.5],[596.0,665.5],[639.0,626.5],[673.0,591.5],[696.0,565.5],[719.0,537.5],[748.0,498.5],[788.0,436.5],[768.0,403.5],[747.0,372.5],[700.0,311.5],[668.0,275.5],[625.0,232.5],[595.0,206.5]]},
+    {t:'pale',hex:'#FCF196',src:'9x9 match',p:[[173.0,2.5],[171.0,4.5],[157.0,41.5],[143.0,83.5],[130.0,128.5],[113.0,201.5],[104.0,253.5],[103.0,267.5],[138.0,274.5],[190.0,290.5],[230.0,306.5],[275.0,328.5],[317.0,353.5],[351.0,376.5],[381.0,399.5],[417.0,430.5],[438.0,409.5],[464.0,380.5],[508.0,323.5],[531.0,289.5],[553.0,253.5],[583.0,197.5],[578.0,191.5],[554.0,172.5],[500.0,134.5],[456.0,107.5],[391.0,73.5],[338.0,50.5],[273.0,27.5],[211.0,10.5],[179.0,3.5],[174.0,3.5]]},
+    {t:'muted',hex:'#BFB072',src:'9x9 match',p:[[101.0,280.5],[98.0,297.5],[93.0,348.5],[91.0,404.5],[90.0,405.5],[90.0,475.5],[91.0,476.5],[92.0,523.5],[93.0,524.5],[93.0,537.5],[94.0,538.5],[97.0,579.5],[101.0,608.5],[142.0,598.5],[186.0,583.5],[233.0,563.5],[269.0,544.5],[302.0,524.5],[346.0,493.5],[378.0,467.5],[407.0,440.5],[370.0,408.5],[341.0,386.5],[310.0,365.5],[268.0,340.5],[227.0,320.5],[182.0,302.5],[140.0,289.5],[116.0,283.5],[102.0,281.5]]},
+    {t:'dark',hex:'#87752F',src:'9x9 match',p:[[418.0,450.5],[383.0,481.5],[352.0,506.5],[323.0,527.5],[278.0,555.5],[236.0,577.5],[194.0,595.5],[147.0,611.5],[103.0,622.5],[111.0,671.5],[126.0,739.5],[143.0,799.5],[168.0,870.5],[204.0,863.5],[271.0,845.5],[326.0,826.5],[383.0,802.5],[435.0,776.5],[488.0,745.5],[541.0,709.5],[585.0,674.5],[561.0,630.5],[518.0,565.5],[500.0,541.5],[466.0,500.5],[419.0,451.5]]}],
+  O: [{t:'vivid',hex:'#F7841F',src:'9x9 match',p:[[593.5,207.5],[595.5,207.5],[624.5,233.5],[667.5,276.5],[699.5,312.5],[746.5,373.5],[767.5,404.5],[787.5,437.5],[747.5,499.5],[718.5,538.5],[695.5,566.5],[672.5,592.5],[638.5,627.5],[608.5,655.5],[595.5,665.5],[573.5,625.5],[554.5,595.5],[516.5,541.5],[475.5,491.5],[448.5,462.5],[426.5,441.5],[473.5,391.5],[513.5,340.5],[556.5,275.5],[572.5,248.5],[593.5,208.5]]},
+    {t:'pale',hex:'#FBBD8C',src:'9x9 match',p:[[167.5,3.5],[178.5,4.5],[210.5,11.5],[272.5,28.5],[337.5,51.5],[390.5,74.5],[455.5,108.5],[499.5,135.5],[553.5,173.5],[582.5,197.5],[568.5,226.5],[547.5,263.5],[503.5,330.5],[465.5,379.5],[440.5,407.5],[416.5,431.5],[379.5,399.5],[353.5,379.5],[321.5,357.5],[276.5,330.5],[229.5,307.5],[184.5,289.5],[141.5,276.5],[100.5,267.5],[110.5,203.5],[127.5,127.5],[144.5,68.5],[167.5,4.5]]},
+    {t:'muted',hex:'#BB8C6B',src:'9x9 match',p:[[98.5,281.5],[132.5,288.5],[184.5,304.5],[224.5,320.5],[269.5,342.5],[306.5,364.5],[350.5,394.5],[386.5,423.5],[406.5,441.5],[376.5,469.5],[340.5,498.5],[312.5,518.5],[272.5,543.5],[230.5,565.5],[188.5,583.5],[141.5,599.5],[102.5,608.5],[93.5,533.5],[91.5,487.5],[90.5,486.5],[90.5,456.5],[89.5,455.5],[89.5,405.5],[90.5,404.5],[91.5,354.5],[98.5,282.5]]},
+    {t:'dark',hex:'#80441E',src:'9x9 match',p:[[416.5,451.5],[459.5,494.5],[500.5,543.5],[530.5,584.5],[547.5,610.5],[573.5,653.5],[584.5,675.5],[540.5,710.5],[498.5,739.5],[445.5,771.5],[399.5,795.5],[362.5,812.5],[325.5,827.5],[270.5,846.5],[203.5,864.5],[171.5,870.5],[156.5,831.5],[143.5,792.5],[128.5,740.5],[114.5,680.5],[104.5,622.5],[146.5,612.5],[193.5,596.5],[233.5,579.5],[281.5,554.5],[310.5,536.5],[346.5,511.5],[381.5,483.5],[415.5,452.5]]}],
+  R: [{t:'vivid',hex:'#EC0720',src:'9x9 match',p:[[613.5,224.5],[576.5,288.5],[532.5,351.5],[492.5,400.5],[465.5,429.5],[443.5,450.5],[447.5,456.5],[467.5,476.5],[490.5,502.5],[530.5,553.5],[573.5,618.5],[597.5,662.5],[598.5,663.5],[632.5,632.5],[673.5,590.5],[695.5,565.5],[744.5,502.5],[786.5,437.5],[770.5,410.5],[748.5,377.5],[708.5,324.5],[668.5,278.5],[614.5,225.5]]},
+    {t:'pale',hex:'#FEB1AF',src:'9x9 match',p:[[172.5,3.5],[166.5,3.5],[165.5,5.5],[148.5,52.5],[131.5,108.5],[111.5,192.5],[99.5,265.5],[145.5,275.5],[196.5,291.5],[232.5,305.5],[281.5,329.5],[317.5,350.5],[361.5,380.5],[401.5,412.5],[433.5,441.5],[483.5,389.5],[534.5,325.5],[567.5,276.5],[602.5,215.5],[587.5,201.5],[556.5,176.5],[492.5,131.5],[438.5,99.5],[389.5,74.5],[331.5,49.5],[268.5,27.5],[205.5,10.5],[173.5,4.5]]},
+    {t:'muted',hex:'#A47470',src:'9x9 match',p:[[98.5,279.5],[93.5,316.5],[91.5,354.5],[90.5,355.5],[90.5,372.5],[89.5,373.5],[88.5,463.5],[89.5,464.5],[89.5,489.5],[90.5,490.5],[92.5,535.5],[101.5,612.5],[105.5,613.5],[130.5,608.5],[176.5,596.5],[223.5,579.5],[267.5,559.5],[304.5,539.5],[349.5,510.5],[390.5,479.5],[418.5,455.5],[422.5,450.5],[389.5,420.5],[351.5,390.5],[313.5,364.5],[272.5,340.5],[227.5,318.5],[191.5,304.5],[143.5,289.5],[99.5,280.5]]},
+    {t:'dark',hex:'#761315',src:'9x9 match',p:[[433.5,461.5],[430.5,462.5],[391.5,496.5],[355.5,523.5],[313.5,550.5],[280.5,568.5],[249.5,583.5],[205.5,601.5],[157.5,616.5],[104.5,627.5],[115.5,689.5],[130.5,751.5],[152.5,823.5],[170.5,870.5],[223.5,859.5],[269.5,846.5],[337.5,822.5],[394.5,797.5],[453.5,766.5],[491.5,743.5],[535.5,713.5],[587.5,672.5],[559.5,622.5],[520.5,563.5],[476.5,507.5],[434.5,462.5]]}],
+  M: [{t:'vivid',hex:'#B02396',src:'9x9 match',p:[[595.5,208.5],[628.5,237.5],[663.5,272.5],[697.5,310.5],[745.5,372.5],[768.5,406.5],[786.5,436.5],[768.5,467.5],[732.5,519.5],[697.5,563.5],[663.5,601.5],[628.5,636.5],[595.5,665.5],[562.5,608.5],[521.5,548.5],[473.5,489.5],[438.5,452.5],[422.5,437.5],[475.5,382.5],[525.5,320.5],[571.5,251.5],[594.5,209.5]]},
+    {t:'pale',hex:'#EBA8D4',src:'9x9 match',p:[[167.5,2.5],[206.5,10.5],[269.5,27.5],[337.5,51.5],[392.5,75.5],[437.5,98.5],[488.5,128.5],[538.5,162.5],[584.5,198.5],[573.5,220.5],[557.5,247.5],[527.5,293.5],[509.5,318.5],[459.5,379.5],[411.5,427.5],[380.5,400.5],[336.5,367.5],[300.5,344.5],[272.5,328.5],[229.5,307.5],[186.5,290.5],[141.5,276.5],[100.5,267.5],[101.5,253.5],[111.5,195.5],[126.5,129.5],[140.5,79.5],[156.5,31.5],[167.5,3.5]]},
+    {t:'muted',hex:'#A16F8D',src:'9x9 match',p:[[98.5,281.5],[136.5,289.5],[178.5,302.5],[224.5,320.5],[257.5,336.5],[288.5,353.5],[333.5,382.5],[369.5,409.5],[401.5,437.5],[373.5,461.5],[339.5,487.5],[305.5,510.5],[271.5,530.5],[220.5,555.5],[182.5,570.5],[133.5,585.5],[99.5,592.5],[92.5,527.5],[90.5,473.5],[89.5,472.5],[90.5,367.5],[91.5,366.5],[91.5,350.5],[92.5,349.5],[94.5,313.5],[98.5,282.5]]},
+    {t:'dark',hex:'#63114A',src:'9x9 match',p:[[411.5,446.5],[456.5,491.5],[502.5,546.5],[529.5,583.5],[548.5,612.5],[571.5,650.5],[584.5,675.5],[538.5,711.5],[488.5,745.5],[437.5,775.5],[392.5,798.5],[337.5,822.5],[269.5,846.5],[206.5,863.5],[173.5,870.5],[170.5,869.5],[142.5,790.5],[127.5,737.5],[112.5,672.5],[101.5,606.5],[142.5,597.5],[190.5,582.5],[225.5,568.5],[271.5,546.5],[299.5,530.5],[335.5,507.5],[378.5,475.5],[410.5,447.5]]}],
+  V: [{t:'vivid',hex:'#47247B',src:'9x9 match',p:[[599.5,211.5],[595.5,216.5],[579.5,246.5],[560.5,277.5],[512.5,345.5],[478.5,386.5],[429.5,436.5],[475.5,484.5],[515.5,532.5],[563.5,601.5],[592.5,650.5],[597.5,661.5],[599.5,662.5],[628.5,636.5],[663.5,601.5],[697.5,563.5],[745.5,501.5],[768.5,467.5],[786.5,437.5],[778.5,422.5],[752.5,382.5],[707.5,322.5],[663.5,272.5],[628.5,237.5],[600.5,212.5]]},
+    {t:'pale',hex:'#A996D2',src:'9x9 match',p:[[168.5,2.5],[165.5,6.5],[154.5,36.5],[138.5,85.5],[126.5,128.5],[110.5,199.5],[101.5,252.5],[100.5,266.5],[120.5,269.5],[149.5,276.5],[197.5,291.5],[239.5,308.5],[280.5,328.5],[319.5,351.5],[363.5,381.5],[403.5,413.5],[418.5,427.5],[460.5,385.5],[503.5,334.5],[551.5,265.5],[587.5,203.5],[587.5,201.5],[584.5,198.5],[563.5,181.5],[505.5,139.5],[446.5,103.5],[392.5,75.5],[337.5,51.5],[269.5,27.5],[206.5,10.5],[169.5,3.5]]},
+    {t:'muted',hex:'#6D6485',src:'9x9 match',p:[[98.5,279.5],[93.5,321.5],[91.5,362.5],[90.5,363.5],[90.5,383.5],[89.5,384.5],[89.5,478.5],[90.5,479.5],[92.5,530.5],[99.5,594.5],[138.5,586.5],[187.5,571.5],[226.5,556.5],[275.5,532.5],[311.5,511.5],[338.5,493.5],[374.5,466.5],[408.5,437.5],[392.5,422.5],[353.5,391.5],[315.5,365.5],[269.5,338.5],[227.5,318.5],[189.5,303.5],[140.5,288.5],[109.5,281.5],[99.5,280.5]]},
+    {t:'dark',hex:'#2B1647',src:'9x9 match',p:[[418.5,446.5],[390.5,471.5],[341.5,508.5],[300.5,534.5],[257.5,557.5],[211.5,577.5],[171.5,591.5],[139.5,600.5],[101.5,608.5],[111.5,668.5],[127.5,738.5],[142.5,791.5],[170.5,870.5],[206.5,863.5],[269.5,846.5],[337.5,822.5],[392.5,798.5],[437.5,775.5],[488.5,745.5],[538.5,711.5],[587.5,672.5],[562.5,626.5],[517.5,558.5],[468.5,497.5],[437.5,464.5],[419.5,447.5]]}],
+  B: [{t:'vivid',hex:'#0094CE',src:'9x9 match',p:[[596.0,207.5],[557.0,273.5],[510.0,339.5],[468.0,389.5],[422.0,435.5],[475.0,490.5],[519.0,544.5],[560.0,603.5],[587.0,648.5],[595.0,664.5],[608.0,654.5],[637.0,627.5],[673.0,590.5],[701.0,558.5],[747.0,498.5],[787.0,436.5],[775.0,415.5],[752.0,380.5],[706.0,319.5],[658.0,265.5],[633.0,240.5],[597.0,208.5]]},
+    {t:'pale',hex:'#8BD9FE',src:'9x9 match',p:[[174.0,2.5],[171.0,2.5],[163.0,22.5],[142.0,83.5],[133.0,114.5],[116.0,183.5],[107.0,229.5],[102.0,266.5],[142.0,275.5],[184.0,288.5],[232.0,307.5],[263.0,322.5],[294.0,339.5],[338.0,367.5],[373.0,393.5],[412.0,426.5],[451.0,387.5],[497.0,333.5],[523.0,298.5],[548.0,261.5],[584.0,199.5],[584.0,197.5],[580.0,193.5],[560.0,177.5],[529.0,154.5],[492.0,129.5],[454.0,106.5],[397.0,76.5],[338.0,50.5],[270.0,26.5],[224.0,13.5],[180.0,3.5],[175.0,3.5]]},
+    {t:'muted',hex:'#597E90',src:'9x9 match',p:[[101.0,280.5],[99.0,282.5],[95.0,316.5],[92.0,364.5],[91.0,365.5],[91.0,382.5],[90.0,383.5],[90.0,409.5],[89.0,410.5],[90.0,499.5],[91.0,500.5],[91.0,517.5],[92.0,518.5],[94.0,556.5],[98.0,591.5],[133.0,584.5],[182.0,569.5],[222.0,553.5],[258.0,536.5],[302.0,511.5],[332.0,491.5],[371.0,462.5],[401.0,436.5],[398.0,432.5],[372.0,410.5],[328.0,377.5],[287.0,351.5],[248.0,330.5],[220.0,317.5],[179.0,301.5],[137.0,288.5],[102.0,281.5]]},
+    {t:'dark',hex:'#003B50',src:'9x9 match',p:[[412.0,445.5],[377.0,475.5],[338.0,504.5],[301.0,528.5],[271.0,545.5],[234.0,563.5],[190.0,581.5],[142.0,596.5],[100.0,605.5],[110.0,670.5],[128.0,749.5],[147.0,814.5],[167.0,870.5],[207.0,862.5],[273.0,844.5],[330.0,824.5],[382.0,802.5],[434.0,776.5],[487.0,745.5],[540.0,709.5],[584.0,674.5],[572.0,650.5],[548.0,610.5],[515.0,562.5],[467.0,502.5],[449.0,482.5],[413.0,446.5]]}],
+  T: [{t:'vivid',hex:'#1CB29E',src:'9x9 match',p:[[595.0,209.5],[599.0,211.5],[633.0,242.5],[674.0,284.5],[696.0,309.5],[745.0,372.5],[787.0,437.5],[754.0,490.5],[725.0,530.5],[701.0,560.5],[655.0,611.5],[619.0,646.5],[595.0,666.5],[586.0,648.5],[559.0,603.5],[520.0,547.5],[495.0,515.5],[469.0,485.5],[423.0,438.5],[470.0,389.5],[511.0,340.5],[534.0,309.5],[561.0,269.5],[595.0,210.5]]},
+    {t:'pale',hex:'#8CD5CE',src:'9x9 match',p:[[168.0,3.5],[224.0,15.5],[270.0,28.5],[338.0,52.5],[397.0,78.5],[454.0,108.5],[492.0,131.5],[536.0,161.5],[584.0,199.5],[579.0,211.5],[552.0,257.5],[514.0,313.5],[482.0,354.5],[438.0,403.5],[412.0,428.5],[382.0,402.5],[341.0,371.5],[301.0,345.5],[271.0,328.5],[230.0,308.5],[187.0,291.5],[139.0,276.5],[100.0,268.5],[111.0,199.5],[128.0,125.5],[146.0,63.5],[167.0,4.5]]},
+    {t:'muted',hex:'#5F9491',src:'9x9 match',p:[[99.0,282.5],[137.0,290.5],[182.0,304.5],[225.0,321.5],[256.0,336.5],[287.0,353.5],[331.0,381.5],[371.0,411.5],[396.0,432.5],[401.0,438.5],[370.0,465.5],[331.0,494.5],[299.0,515.5],[264.0,535.5],[227.0,553.5],[185.0,570.5],[137.0,585.5],[100.0,593.5],[93.0,533.5],[91.0,485.5],[90.0,484.5],[90.0,449.5],[89.0,448.5],[90.0,379.5],[91.0,378.5],[92.0,344.5],[98.0,283.5]]},
+    {t:'dark',hex:'#00664E',src:'9x9 match',p:[[412.0,447.5],[432.0,466.5],[462.0,498.5],[504.0,549.5],[547.0,610.5],[574.0,655.5],[584.0,676.5],[540.0,711.5],[487.0,747.5],[434.0,778.5],[382.0,804.5],[330.0,826.5],[273.0,846.5],[207.0,864.5],[171.0,871.5],[151.0,817.5],[130.0,747.5],[115.0,684.5],[108.0,648.5],[102.0,607.5],[153.0,595.5],[193.0,582.5],[230.0,567.5],[275.0,545.5],[316.0,521.5],[341.0,504.5],[376.0,478.5],[411.0,448.5]]}],
+  G: [{t:'vivid',hex:'#18AD53',src:'9x9 match',p:[[600.0,212.5],[597.0,214.5],[588.0,232.5],[561.0,277.5],[541.0,307.5],[513.0,345.5],[468.0,398.5],[429.0,437.5],[479.0,489.5],[531.0,554.5],[571.0,614.5],[598.0,663.5],[601.0,662.5],[609.0,655.5],[641.0,625.5],[695.0,567.5],[742.0,507.5],[771.0,464.5],[787.0,437.5],[747.0,375.5],[710.0,326.5],[682.0,293.5],[655.0,264.5],[601.0,213.5]]},
+    {t:'pale',hex:'#8ACE9E',src:'9x9 match',p:[[169.0,3.5],[167.0,3.5],[152.0,44.5],[137.0,91.5],[124.0,138.5],[111.0,197.5],[100.0,266.5],[130.0,272.5],[168.0,282.5],[214.0,298.5],[265.0,321.5],[302.0,341.5],[341.0,366.5],[383.0,397.5],[418.0,428.5],[462.0,384.5],[503.0,335.5],[543.0,279.5],[569.0,237.5],[588.0,203.5],[586.0,200.5],[556.0,176.5],[498.0,135.5],[445.0,103.5],[399.0,79.5],[362.0,62.5],[325.0,47.5],[270.0,28.5],[203.0,10.5],[170.0,4.5]]},
+    {t:'muted',hex:'#63957B',src:'9x9 match',p:[[99.0,280.5],[98.0,280.5],[97.0,286.5],[93.0,324.5],[92.0,349.5],[91.0,350.5],[90.0,397.5],[89.0,398.5],[89.0,468.5],[90.0,469.5],[90.0,493.5],[91.0,494.5],[93.0,537.5],[100.0,595.5],[119.0,591.5],[131.0,586.5],[137.0,586.5],[149.0,582.5],[161.0,580.5],[180.0,573.5],[193.0,570.5],[228.0,556.5],[275.0,533.5],[316.0,509.5],[337.0,493.5],[355.0,482.5],[408.0,438.5],[391.0,422.5],[355.0,393.5],[311.0,363.5],[273.0,341.5],[230.0,320.5],[190.0,304.5],[148.0,291.5],[116.0,283.5],[100.0,281.5]]},
+    {t:'dark',hex:'#0B521D',src:'9x9 match',p:[[419.0,447.5],[384.0,477.5],[344.0,507.5],[300.0,535.5],[265.0,554.5],[212.0,578.5],[184.0,588.5],[143.0,600.5],[102.0,608.5],[109.0,657.5],[127.0,738.5],[148.0,809.5],[171.0,871.5],[207.0,864.5],[276.0,845.5],[330.0,826.5],[384.0,803.5],[443.0,773.5],[490.0,745.5],[533.0,716.5],[588.0,673.5],[562.0,626.5],[518.0,560.5],[470.0,500.5],[420.0,448.5]]}],
+  L: [{t:'vivid',hex:'#99CC33',src:'9x9 match',p:[[613.0,223.5],[668.0,277.5],[708.0,323.5],[748.0,376.5],[770.0,409.5],[786.0,436.5],[751.0,491.5],[705.0,552.5],[657.0,606.5],[632.0,631.5],[598.0,662.5],[572.0,615.5],[528.0,549.5],[480.0,489.5],[443.0,450.5],[493.0,398.5],[533.0,349.5],[575.0,289.5],[613.0,224.5]]},
+    {t:'pale',hex:'#D2EEAC',src:'9x9 match',p:[[171.0,2.5],[205.0,9.5],[268.0,26.5],[331.0,48.5],[389.0,73.5],[438.0,98.5],[492.0,130.5],[556.0,175.5],[602.0,213.5],[583.0,249.5],[549.0,303.5],[517.0,347.5],[467.0,406.5],[433.0,440.5],[399.0,409.5],[357.0,376.5],[319.0,350.5],[266.0,320.5],[232.0,304.5],[188.0,287.5],[145.0,274.5],[101.0,265.5],[112.0,199.5],[128.0,130.5],[142.0,81.5],[155.0,42.5],[170.0,3.5]]},
+    {t:'muted',hex:'#879F71',src:'9x9 match',p:[[99.0,279.5],[140.0,287.5],[191.0,303.5],[227.0,317.5],[274.0,340.5],[315.0,364.5],[354.0,391.5],[394.0,423.5],[422.0,449.5],[416.0,456.5],[389.0,479.5],[348.0,510.5],[306.0,537.5],[273.0,555.5],[221.0,579.5],[173.0,596.5],[131.0,607.5],[100.0,612.5],[91.0,529.5],[90.0,496.5],[89.0,495.5],[89.0,460.5],[88.0,459.5],[90.0,369.5],[91.0,368.5],[91.0,354.5],[92.0,353.5],[95.0,309.5],[99.0,280.5]]},
+    {t:'dark',hex:'#596E32',src:'9x9 match',p:[[432.0,460.5],[453.0,480.5],[472.0,501.5],[518.0,559.5],[563.0,627.5],[587.0,671.5],[535.0,712.5],[491.0,742.5],[453.0,765.5],[394.0,796.5],[337.0,821.5],[269.0,845.5],[202.0,863.5],[168.0,870.5],[166.0,869.5],[142.0,801.5],[129.0,756.5],[113.0,689.5],[102.0,626.5],[127.0,622.5],[157.0,615.5],[205.0,600.5],[247.0,583.5],[288.0,563.5],[318.0,546.5],[358.0,520.5],[400.0,488.5],[431.0,461.5]]}]
+};
+const COLUMN = { grey:'#8D8D8D', black:'#000000', meta:{top:64, bottom:872, greyTop:270, greyBottom:620, blackTop:624}, profile:[[3,161.5,'w'],[7,160.0,'w'],[11,158.5,'w'],[15,157.0,'w'],[19,155.5,'w'],[23,153.5,'w'],[27,152.0,'w'],[31,150.5,'w'],[35,149.5,'w'],[39,148.0,'w'],[43,146.5,'w'],[47,145.0,'w'],[51,143.5,'w'],[55,142.5,'w'],[59,141.0,'w'],[63,139.5,'w'],[67,138.5,'w'],[71,137.0,'w'],[75,135.5,'w'],[79,134.5,'w'],[83,133.0,'w'],[87,132.0,'w'],[91,130.5,'w'],[95,129.5,'w'],[99,128.5,'w'],[103,127.0,'w'],[107,126.0,'w'],[111,125.0,'w'],[115,123.5,'w'],[119,122.5,'w'],[123,121.5,'w'],[127,120.5,'w'],[131,119.5,'w'],[135,118.5,'w'],[139,117.5,'w'],[143,116.5,'w'],[147,115.5,'w'],[151,114.5,'w'],[155,113.5,'w'],[159,112.5,'w'],[163,111.5,'w'],[167,110.5,'w'],[171,109.5,'w'],[175,109.0,'w'],[179,108.0,'w'],[183,107.0,'w'],[187,106.0,'w'],[191,105.5,'w'],[195,104.5,'w'],[199,103.5,'w'],[203,103.0,'w'],[207,102.0,'w'],[211,101.5,'w'],[215,100.5,'w'],[219,100.0,'w'],[223,99.0,'w'],[227,98.5,'w'],[231,97.5,'w'],[235,97.0,'w'],[239,96.5,'w'],[243,95.5,'w'],[247,95.0,'w'],[251,94.5,'w'],[255,93.5,'w'],[259,93.5,'w'],[263,92.5,'w'],[267,97.0,'w'],[271,37.5,'g'],[275,75.5,'g'],[279,86.5,'g'],[283,86.0,'g'],[287,85.5,'g'],[291,85.0,'g'],[295,84.5,'g'],[299,84.0,'g'],[303,83.5,'g'],[307,83.0,'g'],[311,82.5,'g'],[315,82.5,'g'],[319,82.0,'g'],[323,81.5,'g'],[327,81.0,'g'],[331,80.5,'g'],[335,80.5,'g'],[339,80.0,'g'],[343,79.5,'g'],[347,79.5,'g'],[351,79.0,'g'],[355,79.0,'g'],[359,78.5,'g'],[363,78.5,'g'],[367,78.0,'g'],[371,78.0,'g'],[375,77.5,'g'],[379,77.5,'g'],[383,77.5,'g'],[387,77.0,'g'],[391,77.0,'g'],[395,76.5,'g'],[399,76.5,'g'],[403,76.5,'g'],[407,76.5,'g'],[411,76.5,'g'],[415,76.5,'g'],[419,76.0,'g'],[423,76.0,'g'],[427,76.0,'g'],[431,76.0,'g'],[435,76.0,'g'],[439,76.0,'g'],[443,76.0,'g'],[447,76.0,'g'],[451,76.0,'g'],[455,76.0,'g'],[459,76.0,'g'],[463,76.0,'g'],[467,76.0,'g'],[471,76.5,'g'],[475,76.5,'g'],[479,76.5,'g'],[483,76.5,'g'],[487,76.5,'g'],[491,77.0,'g'],[495,77.0,'g'],[499,77.0,'g'],[503,77.5,'g'],[507,77.5,'g'],[511,78.0,'g'],[515,78.0,'g'],[519,78.0,'g'],[523,78.5,'g'],[527,78.5,'g'],[531,79.0,'g'],[535,79.0,'g'],[539,79.5,'g'],[543,80.0,'g'],[547,80.0,'g'],[551,80.5,'g'],[555,81.0,'g'],[559,81.0,'g'],[563,81.5,'g'],[567,82.0,'g'],[571,82.5,'g'],[575,83.0,'g'],[579,83.5,'g'],[583,84.0,'g'],[587,84.0,'g'],[591,84.5,'g'],[595,85.0,'g'],[599,86.0,'g'],[603,86.0,'g'],[607,87.0,'g'],[611,87.0,'g'],[615,74.0,'g'],[619,33.0,'g'],[623,100.5,'b'],[627,77.0,'b'],[631,36.5,'b'],[635,91.0,'b'],[639,91.5,'b'],[643,92.0,'b'],[647,93.0,'b'],[651,93.5,'b'],[655,94.0,'b'],[659,95.0,'b'],[663,95.5,'b'],[667,96.5,'b'],[671,97.0,'b'],[675,97.5,'b'],[679,98.5,'b'],[683,99.5,'b'],[687,100.0,'b'],[691,101.0,'b'],[695,102.0,'b'],[699,102.5,'b'],[703,103.5,'b'],[707,104.5,'b'],[711,105.5,'b'],[715,106.5,'b'],[719,107.0,'b'],[723,108.0,'b'],[727,109.0,'b'],[731,110.0,'b'],[735,111.0,'b'],[739,112.0,'b'],[743,113.0,'b'],[747,114.0,'b'],[751,115.0,'b'],[755,116.0,'b'],[759,117.0,'b'],[763,118.5,'b'],[767,119.5,'b'],[771,120.5,'b'],[775,121.5,'b'],[779,122.5,'b'],[783,124.0,'b'],[787,125.0,'b'],[791,126.0,'b'],[795,127.5,'b'],[799,128.5,'b'],[803,129.5,'b'],[807,131.0,'b'],[811,132.5,'b'],[815,133.5,'b'],[819,135.0,'b'],[823,136.5,'b'],[827,137.5,'b'],[831,139.0,'b'],[835,140.5,'b'],[839,141.5,'b'],[843,143.0,'b'],[847,144.5,'b'],[851,146.0,'b'],[855,147.5,'b'],[859,149.0,'b'],[863,150.5,'b'],[867,152.0,'b'],[871,153.5,'b']] };
+const SHEET = Object.fromEntries(Object.entries(SHEET4).map(([k, v]) => [k, { chips: v }]));
+
+// Order around the model: yellow, orange, red, magenta, violet, blue, turquoise, green, lime.
+const HUES = [['Y','Yellow'],['O','Orange'],['R','Red'],['M','Magenta'],['V','Violet'],['B','Blue'],['T','Turquoise'],['G','Green'],['L','Lime']]
+  .map(([key, name]) => ({ key, name, chips: SHEET[key].chips }));
+
+/* ---------- Colour helpers ---------- */
+const hexToRgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16) / 255);
+function srgbToLab([r, g, b]) {
+  const lin = c => c <= 0.04045 ? c/12.92 : ((c + 0.055)/1.055) ** 2.4;
+  const R = lin(r), G = lin(g), B = lin(b);
+  const X = (0.4124564*R + 0.3575761*G + 0.1804375*B) / 0.95047;
+  const Y =  0.2126729*R + 0.7151522*G + 0.0721750*B;
+  const Z = (0.0193339*R + 0.1191920*G + 0.9503041*B) / 1.08883;
+  const f = t => t > 216/24389 ? Math.cbrt(t) : (24389/27*t + 16)/116;
+  const fx = f(X), fy = f(Y), fz = f(Z);
+  return [116*fy - 16, 500*(fx - fy), 200*(fy - fz)];
+}
+
+/* ---------- Scene ---------- */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Linear output + unlit materials: the colour value we set is exactly the pixel written.
+renderer.outputEncoding = THREE.LinearEncoding;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 300);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 3; controls.maxDistance = 40;
+controls.autoRotateSpeed = 1.2;
+
+const S = 1/150;                              // sheet px -> scene units
+const HALF_T = 0.012;                         // half card thickness
+const MID = COLUMN.meta.bottom / 2;           // vertical middle of the strip
+const Y = y => (MID - y) * S;                 // sheet y (down) -> scene y (up), centred
+const N = HUES.length, STEP = Math.PI*2/N;
+const hueAngle = k => k*STEP;
+
+// Clean a traced outline: scene units, no repeated points, counter-clockwise.
+function outline(p) {
+  let pts = p.map(([d, y]) => new THREE.Vector2(d*S, Y(y)));
+  pts = pts.filter((v, i) => v.distanceTo(pts[(i + 1) % pts.length]) > 1e-6);
+  if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+  return pts;
+}
+// Make a flat geometry face the other way (-z) without moving it.
+function flipWinding(g) {
+  const a = g.index.array;
+  for (let i = 0; i < a.length; i += 3) { const t = a[i+1]; a[i+1] = a[i+2]; a[i+2] = t; }
+  g.index.needsUpdate = true;
+}
+
+const chips = [], labels = [], fins = [];
+
+// White between the chips, as on the printed sheets. Each chip is grown slightly into its gaps so the white
+// lines are 0.8x the printed gap width; behind each chip sits a white card that fills the gaps it faces and
+// leaves a thin white rim (also 0.8x) on the plane's outside edge.
+const CHIP_GROW = 0.008, RIM = 0.028, FILL = 0.13;
+const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+function offsetOutline(P, amt) {               // P counter-clockwise; amt(i, point, normal) -> distance
+  const n = P.length;
+  return P.map((b, i) => {
+    const a = P[(i - 1 + n) % n], c = P[(i + 1) % n];
+    const chord = c.clone().sub(a).normalize(), nrm = new THREE.Vector2(chord.y, -chord.x);
+    const e1 = b.clone().sub(a).normalize(), e2 = c.clone().sub(b).normalize();
+    const k = Math.min(2, 1/Math.max(0.5, Math.sqrt((1 + e1.dot(e2))/2)));
+    return b.clone().addScaledVector(nrm, amt(i, b, nrm)*k);
+  });
+}
+function evenOutline(P, step) {               // evenly spaced points, so gap tests see every edge
+  const out = [];
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], m = Math.max(1, Math.ceil(a.distanceTo(b)/step));
+    for (let j = 0; j < m; j++) out.push(a.clone().lerp(b, j/m));
+  }
+  return out;
+}
+function whiteCard(P, others) {
+  const q = new THREE.Vector2();
+  return offsetOutline(P, (i, b, nrm) => {
+    q.copy(b).addScaledVector(nrm, 0.09);       // a step across the gap: what is there?
+    const near = others.filter(O => O.some(v => v.distanceToSquared(q) < 0.16*0.16)).length;
+    return near >= 2 || others.some(O => O.some(v => v.distanceToSquared(q) < 0.06*0.06)) ? FILL : RIM;
+  });
+}
+
+
+// Fin f is hue f's plane: the same hue on both faces. Chips are one-sided, so neither face shows through.
+for (let f = 0; f < N; f++) {
+  const fin = new THREE.Group();
+  fin.userData = { home: hueAngle(f), angle: hueAngle(f), target: hueAngle(f) };
+  scene.add(fin); fins.push(fin);
+  HUES[f].chips.forEach(ch => {
+    const pts = offsetOutline(outline(ch.p), () => CHIP_GROW), rgb = hexToRgb(ch.hex);
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...rgb), side: THREE.FrontSide });
+    let first = null;
+    [1, -1].forEach(side => {
+      const g = new THREE.ShapeGeometry(new THREE.Shape(pts));
+      if (side < 0) flipWinding(g);
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.position.z = side*HALF_T/2;
+      mesh.userData = { hi: f, tone: ch.t, hex: ch.hex, rgb, pts };
+      if (first) { first.userData.twin = mesh; mesh.userData.twin = first; } else first = mesh;
+      fin.add(mesh); chips.push(mesh);
+    });
+  });
+  // White cards sit midway between the chip's two faces, so the chips cover them from both sides.
+  const mine = chips.filter(c => c.userData.hi === f && c.position.z > 0);
+  const even = mine.map(c => evenOutline(c.userData.pts, 0.02));
+  mine.forEach((c, i) => {
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(whiteCard(even[i], even.filter((_, j) => j !== i)))), whiteMat);
+    fin.add(w); c.userData.white = c.userData.twin.userData.white = w;
+  });
+}
+
+// Centre axis: a solid of revolution following the sheet's centre strip, in its white, grey and black sections.
+{
+  const m = COLUMN.meta, prof = COLUMN.profile;
+  const rows = (sec, y0, y1) => prof.filter(([y, , s]) => s === sec && y >= y0 && y <= y1).map(([y, r]) => [y, r]);
+  const lathe = (rs, yTop, yBot, color, capTop, capBot) => {
+    const pts = [];
+    if (capTop) pts.push(new THREE.Vector2(0, Y(yTop)));
+    pts.push(new THREE.Vector2(rs[0][1]*S, Y(yTop)));
+    rs.forEach(([y, r]) => pts.push(new THREE.Vector2(r*S, Y(y))));
+    pts.push(new THREE.Vector2(rs[rs.length-1][1]*S, Y(yBot)));
+    if (capBot) pts.push(new THREE.Vector2(0, Y(yBot)));
+    scene.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 96), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })));
+    return pts;
+  };
+  const split = (m.greyBottom + m.blackTop) / 2;
+  const white = lathe(rows('w', 0, m.greyTop - 8), 0, m.greyTop, 0xffffff, true, false);
+  lathe(rows('g', m.greyTop + 12, m.greyBottom - 12), m.greyTop, split, new THREE.Color(...hexToRgb(COLUMN.grey)), false, false);
+  lathe(rows('b', m.blackTop + 12, m.bottom), split, m.bottom, new THREE.Color(...hexToRgb(COLUMN.black)), false, true);
+  // a faint rim so the white top reads against light surrounds
+  scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
+    Array.from({ length: 96 }, (_, i) => new THREE.Vector3(white[1].x*Math.cos(i/96*Math.PI*2), Y(0), white[1].x*Math.sin(i/96*Math.PI*2)))),
+    new THREE.LineBasicMaterial({ color: 0xbbbbbb })));
+}
+
+// Hue labels: shaded balls in each hue's vivid colour, sitting beyond the vivid chip.
+// Only the balls are lit (the chips stay unlit): a soft ambient light plus a light that travels with the camera.
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+{ // light from the upper left, well off the line of sight, so each ball's highlight sits near its upper-left edge, clear of the letter
+const camLight = new THREE.DirectionalLight(0xffffff, 0.62); camLight.position.set(-1, 1, 0.35); camLight.target.position.set(0, 0, 0); camera.add(camLight, camLight.target); scene.add(camera); }
+const BALL_R = 0.405;                          // balls 0.81 across (1.5x the first 0.54 balls)
+const ballGeo = new THREE.SphereGeometry(BALL_R, 48, 32);
+const LABEL_FONT = '"REM", Arial, sans-serif';
+const labelRedraws = [];
+function makeLabel(text, hex) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const x = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+  const rgb = hexToRgb(hex), ink = '#ffffff';   // white letters on every ball
+  const draw = () => {
+    x.clearRect(0, 0, 128, 128);
+    x.fillStyle = ink; x.font = `600 64px ${LABEL_FONT}`;
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 64, 68);
+    tex.needsUpdate = true;
+  };
+  draw(); labelRedraws.push(draw);
+  const letter = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, depthWrite: false, transparent: true }));
+  letter.scale.set(0.63, 0.63, 1); letter.renderOrder = 10; scene.add(letter);
+  const ball = new THREE.Mesh(ballGeo, new THREE.MeshPhongMaterial({ color: new THREE.Color(...rgb), shininess: 50, specular: 0x2a2a2a }));
+  const g = new THREE.Group(); g.add(ball); g.userData.letter = letter;
+  return g;
+}
+const _toCam = new THREE.Vector3(), _fwd = new THREE.Vector3();
+function placeLetters() {                      // keep each letter on the face of its ball nearest the viewer
+  labels.forEach(l => { const t = l.userData.letter;
+    _toCam.copy(camera.position).sub(l.position).normalize();
+    // keep the letter's flat sprite clear of its ball, even near the screen's edge
+    camera.getWorldDirection(_fwd); t.position.copy(l.position).addScaledVector(_toCam, BALL_R*1.02/Math.max(0.3, -_fwd.dot(_toCam)));
+    t.visible = isShown(l); });
+}
+
+// A thin line joining the hue labels: a smooth closed loop through the centre of every ball.
+const RING_N = 360;
+const ring = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(RING_N*3), 3)),
+  new THREE.LineBasicMaterial({ color: 0x3a3a3a }));
+scene.add(ring);
+function placeRing() {                         // shown only when every label is (hidden for a single hue plane)
+  ring.visible = labels.length > 2 && labels.every(l => l.visible);
+  if (!ring.visible) return;
+  const curve = new THREE.CatmullRomCurve3(labels.map(l => l.position.clone()), true, 'centripetal');
+  const pos = ring.geometry.attributes.position.array;
+  curve.getSpacedPoints(RING_N).slice(0, RING_N).forEach((p, i) => { pos[i*3] = p.x; pos[i*3 + 1] = p.y; pos[i*3 + 2] = p.z; });
+  ring.geometry.attributes.position.needsUpdate = true; ring.geometry.computeBoundingSphere();
+}
+HUES.forEach((H, k) => {
+  const v = H.chips.find(c => c.t === 'vivid').p;
+  const maxD = Math.max(...v.map(q => q[0]));
+  const ys = v.map(q => q[1]);
+  const lab = makeLabel(H.key, H.chips.find(c => c.t === 'vivid').hex);
+  const letter = lab.userData.letter;
+  lab.userData = { letter, k, r: (maxD + 75)*S + 0.135, y: Y((Math.min(...ys) + Math.max(...ys))/2) };
+  scene.add(lab); labels.push(lab);
+});
+if (document.fonts && document.fonts.load) {
+  document.fonts.load(`600 64px ${LABEL_FONT}`).then(() => labelRedraws.forEach(f => f())).catch(() => {});
+}
+
+/* ---------- Selection highlight ---------- */
+// A solid 3D frame that follows the chip's outline: the border is extruded through the fin so it
+// wraps the chip's edges and stands slightly proud of both faces. Filled, so it stays solid at any zoom.
+const hlMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+const HL_W = 0.028;   // border width in scene units
+const HL_D = 0.07;    // frame depth, front to back (the fin itself is 0.024)
+function frameGeo(pts) {
+  // Build the frame directly as a band of quads around the (counter-clockwise) outline: front and back
+  // faces plus inner and outer walls. Each point moves outward along the normal of its neighbours'
+  // chord, mitred at real corners, so the traced outlines' tiny pixel steps can't break it.
+  const n = pts.length, outer = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
+    const chord = c.clone().sub(a).normalize();
+    const nrm = new THREE.Vector2(chord.y, -chord.x);
+    const e1 = b.clone().sub(a).normalize(), e2 = c.clone().sub(b).normalize();
+    const k = Math.min(2, 1 / Math.max(0.5, Math.sqrt((1 + e1.dot(e2)) / 2)));
+    outer.push(b.clone().addScaledVector(nrm, HL_W * k));
+  }
+  const zf = HL_D/2, zb = -HL_D/2, pos = [];
+  const quad = (p, q, r, s) => pos.push(...p, ...q, ...r, ...p, ...r, ...s);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, I = pts[i], J = pts[j], O = outer[i], P = outer[j];
+    quad([I.x, I.y, zf], [O.x, O.y, zf], [P.x, P.y, zf], [J.x, J.y, zf]);   // front face
+    quad([I.x, I.y, zb], [J.x, J.y, zb], [P.x, P.y, zb], [O.x, O.y, zb]);   // back face
+    quad([O.x, O.y, zf], [O.x, O.y, zb], [P.x, P.y, zb], [P.x, P.y, zf]);   // outer wall
+    quad([I.x, I.y, zf], [J.x, J.y, zf], [J.x, J.y, zb], [I.x, I.y, zb]);   // inner wall
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+const hl = new THREE.Mesh(new THREE.BufferGeometry(), hlMat);
+hl.visible = false; scene.add(hl);
+
+/* ---------- UI ---------- */
+const state = { hue: null, tone: null, labels: true, selected: null };
+const $ = id => document.getElementById(id);
+
+// Descriptor first, then the hue, in title case: "Dark Blue", "Pale Yellow".
+const titleCase = s => s.replace(/\b\w/g, c => c.toUpperCase());
+const colorName = u => `${titleCase(TONES[u.tone].name)} ${HUES[u.hi].name}`;
+function select(mesh) {
+  state.selected = mesh;
+  const u = mesh.userData, T = TONES[u.tone];
+  $('swatch').style.background = u.hex;
+  $('notation').textContent = colorName(u);
+  $('toneDesc').textContent = T.desc;
+  $('copyHex').textContent = u.hex;
+  $('rgb').textContent = u.rgb.map(c => Math.round(c*255)).join(', ');
+  { // HSB (also called HSV): hue in degrees, saturation and brightness in percent
+    const [cr, cg, cb] = u.rgb, mx = Math.max(cr, cg, cb), mn = Math.min(cr, cg, cb), dl = mx - mn;
+    let hh = 0;
+    if (dl) { hh = mx === cr ? ((cg - cb)/dl) % 6 : mx === cg ? (cb - cr)/dl + 2 : (cr - cg)/dl + 4; hh = (hh*60 + 360) % 360; }
+    $('hsb').textContent = `${Math.round(hh)}°, ${Math.round(mx ? dl/mx*100 : 0)}%, ${Math.round(mx*100)}%`;
+  }
+  const [L, a, b] = srgbToLab(u.rgb);
+  $('lab').textContent = `${L.toFixed(1)}, ${a.toFixed(1)}, ${b.toFixed(1)}`;
+  const C = Math.hypot(a, b), h = (Math.atan2(b, a)*180/Math.PI + 360) % 360;
+  $('lch').textContent = `${L.toFixed(1)}, ${C.toFixed(1)}, ${Math.round(h)}°`;
+  if (!u.frame) { u.frame = frameGeo(u.pts); if (u.twin) u.twin.userData.frame = u.frame; }
+  placeHighlight();
+}
+function placeHighlight() { updateHighlightFacing(); }
+// The frame wraps the chip and its same-colour twin on the other face, so it shows from both sides.
+const _s = new THREE.Vector3();
+function updateHighlightFacing() {
+  const m = state.selected;
+  if (!m || !isShown(m)) { hl.visible = false; return; }
+  const fin = m.parent;
+  fin.updateWorldMatrix(true, false);
+  fin.matrixWorld.decompose(hl.position, hl.quaternion, _s);
+  hl.geometry = m.userData.frame;
+  hl.visible = true;
+}
+function isShown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+
+$('copyHex').addEventListener('click', () => {
+  const t = $('copyHex').textContent;
+  const done = () => { $('copyHex').textContent = 'Copied'; setTimeout(() => { $('copyHex').textContent = t; }, 900); };
+  try { navigator.clipboard.writeText(t).then(done).catch(() => {}); } catch (e) {}
+});
+
+// Hue buttons
+const vividOf = H => H.chips.find(c => c.t === 'vivid').hex;
+const allBtn = document.createElement('button'); allBtn.type = 'button';
+allBtn.innerHTML = `<i style="background:linear-gradient(90deg,${HUES.map(vividOf).join(',')})"></i>All`;
+allBtn.setAttribute('aria-pressed', 'true'); allBtn.onclick = () => setHue(null); $('hueBtns').appendChild(allBtn);
+const hueBtns = HUES.map((H, k) => {
+  const b = document.createElement('button'); b.type = 'button';
+  b.innerHTML = `<i style="background:${vividOf(H)}"></i>${H.name}`;
+  b.setAttribute('aria-pressed', 'false'); b.onclick = () => setHue(state.hue === k ? null : k);
+  $('hueBtns').appendChild(b); return b;
+});
+function setHue(k) {
+  state.hue = k;
+  allBtn.setAttribute('aria-pressed', String(k == null));
+  hueBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === k)));
+  applyVisibility();
+  if (k != null) {
+    setSpin(false);
+    // look straight at the plane, centred on it
+    const a = hueAngle(k), mid = 2.6;
+    flyTo({ theta: -a, phi: Math.PI/2 - 0.06, r: 16, target: new THREE.Vector3(mid*Math.cos(a), 0, mid*Math.sin(a)) });
+    if (state.selected && state.selected.userData.hi !== k) {
+      const t = state.selected.userData.tone;
+      const m = chips.find(c => c.userData.hi === k && c.userData.tone === t && isShown(c));
+      if (m) select(m);
+    }
+  } else flyTo({ ...HOME, target: true });
+}
+
+// Tone buttons
+const toneAll = document.createElement('button'); toneAll.type = 'button'; toneAll.textContent = 'All variations';
+toneAll.setAttribute('aria-pressed', 'true'); toneAll.onclick = () => setTone(null); $('toneBtns').appendChild(toneAll);
+const toneBtns = TONE_ORDER.map(t => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = TONES[t].name;
+  b.setAttribute('aria-pressed', 'false'); b.onclick = () => setTone(state.tone === t ? null : t);
+  $('toneBtns').appendChild(b); return b;
+});
+function setTone(t) {
+  state.tone = t;
+  toneAll.setAttribute('aria-pressed', String(t == null));
+  toneBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(TONE_ORDER[i] === t)));
+  applyVisibility();
+  if (t && state.selected && state.selected.userData.tone !== t) {
+    const hi = state.selected.userData.hi;
+    const m = chips.find(c => c.userData.hi === hi && c.userData.tone === t && isShown(c));
+    if (m) select(m);
+  }
+}
+function applyVisibility() {
+  fins.forEach((fin, f) => { fin.visible = state.hue == null || f === state.hue; });
+  chips.forEach(c => {
+    const u = c.userData;
+    c.visible = (state.tone == null || u.tone === state.tone) && (state.hue == null || u.hi === state.hue);
+    if (u.white) u.white.visible = c.visible;
+  });
+  labels.forEach(l => { l.visible = state.labels && (state.hue == null || l.userData.k === state.hue); });
+  placeHighlight();
+}
+
+// Surround
+const BGS = [['Light grey', 0xd2d2d2, 0x000000], ['Mid grey', 0x777777, 0xffffff]];
+const bgBtns = BGS.map(([name], i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = name;
+  b.onclick = () => setBg(i); $('bgBtns').appendChild(b); return b;
+});
+function setBg(i) {
+  scene.background = new THREE.Color(BGS[i][1]);
+  // Outline colour follows the surround: black on light grey, white on mid grey.
+  hlMat.color.set(BGS[i][2]);
+  bgBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+}
+setBg(0);
+$('tLabels').onclick = () => {
+  state.labels = !state.labels; $('tLabels').setAttribute('aria-pressed', String(state.labels)); applyVisibility();
+};
+
+/* ---------- Camera ---------- */
+const HOME = { theta: 0.5, phi: 1.2, r: 25 };
+function setCam({ theta, phi, r }) {
+  camera.position.set(r*Math.sin(phi)*Math.sin(theta), r*Math.cos(phi), r*Math.sin(phi)*Math.cos(theta)).add(controls.target);
+  camera.lookAt(controls.target);
+}
+setCam(HOME);
+let tween = null;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flyTo(to) {
+  const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  const from = { theta: sph.theta, phi: sph.phi, r: sph.radius, t: controls.target.clone() };
+  const dest = { theta: to.theta ?? from.theta, phi: to.phi ?? from.phi, r: to.r ?? from.r };
+  let d = dest.theta - from.theta; d = ((d + Math.PI) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI) - Math.PI;
+  dest.theta = from.theta + d;
+  tween = { from, dest, t0: performance.now(), dur: reduceMotion ? 1 : 800, toTarget: to.target ? (to.target === true ? new THREE.Vector3() : to.target) : null };
+}
+function stepTween(now) {
+  if (!tween) return;
+  const t = Math.min(1, (now - tween.t0)/tween.dur);
+  const e = t < 0.5 ? 4*t*t*t : 1 - (-2*t + 2)**3/2;
+  const f = tween.from, d = tween.dest;
+  if (tween.toTarget) controls.target.copy(f.t).lerp(tween.toTarget, e);
+  setCam({ theta: f.theta + (d.theta - f.theta)*e, phi: f.phi + (d.phi - f.phi)*e, r: f.r + (d.r - f.r)*e });
+  if (t >= 1) tween = null;
+}
+$('vReset').onclick = () => flyTo({ ...HOME, target: true });
+$('vTop').onclick = () => flyTo({ phi: 0.0001, r: 24, target: true });
+$('vSide').onclick = () => flyTo({ phi: Math.PI/2 - 0.02, target: true });
+function setSpin(on) { controls.autoRotate = on; $('vSpin').setAttribute('aria-pressed', String(on)); }
+$('vSpin').onclick = () => setSpin(!controls.autoRotate);
+controls.addEventListener('start', () => { tween = null; renderer.domElement.classList.add('dragging'); });
+controls.addEventListener('end', () => renderer.domElement.classList.remove('dragging'));
+setSpin(!reduceMotion);
+
+/* ---------- Fins and labels ---------- */
+function stepFins(dt) {
+  fins.forEach(fin => {
+    const u = fin.userData;
+    const diff = u.target - u.angle;
+    u.angle = Math.abs(diff) > 1e-4 ? u.angle + (reduceMotion ? diff : diff*Math.min(1, dt*7)) : u.target;
+    fin.rotation.y = -u.angle;
+  });
+  labels.forEach(l => {
+    const a = hueAngle(l.userData.k), r = l.userData.r;
+    l.position.set(r*Math.cos(a), l.userData.y, r*Math.sin(a));
+  });
+}
+
+/* ---------- Picking ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tipEl = $('tip');
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left)/r.width)*2 - 1, -((ev.clientY - r.top)/r.height)*2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(chips.filter(isShown), false)[0];
+  return hit ? hit.object : null;
+}
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; $('hint').hidden = true; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {
+    const m = pick(e); if (m) { select(m); setSpin(false); }
+  }
+  down = null;
+});
+let pendingMove = null;
+renderer.domElement.addEventListener('pointermove', e => { pendingMove = e; });
+renderer.domElement.addEventListener('pointerleave', () => { pendingMove = null; tipEl.hidden = true; renderer.domElement.classList.remove('over'); });
+function hover() {
+  if (!pendingMove) return;
+  const e = pendingMove; pendingMove = null;
+  if (e.buttons) { tipEl.hidden = true; return; }
+  const m = pick(e);
+  renderer.domElement.classList.toggle('over', !!m);
+  if (!m) { tipEl.hidden = true; return; }
+  const u = m.userData;
+  tipEl.textContent = `${colorName(u)}  ${u.hex}`;
+  const r = stage.getBoundingClientRect();
+  tipEl.style.left = (e.clientX - r.left) + 'px'; tipEl.style.top = (e.clientY - r.top) + 'px';
+  tipEl.hidden = false;
+}
+
+/* ---------- Loop ---------- */
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w/h;
+  camera.fov = w/h < 1 ? 30/Math.max(0.55, w/h) : 30;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+let last = performance.now();
+const _lastCam = new THREE.Vector3(), _lastQ = new THREE.Quaternion();
+let _movedAt = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last)/1000); last = now;
+  stepTween(now);
+  if (!tween) controls.update();
+  stepFins(dt);
+  placeLetters(); placeRing();
+  // Hide the selection outline while the view is moving (spin, drag, zoom, camera glide);
+  // show it again once the camera has been still for a short moment.
+  if (_lastCam.distanceToSquared(camera.position) > 1e-8 || _lastQ.angleTo(camera.quaternion) > 1e-5) _movedAt = now;
+  _lastCam.copy(camera.position); _lastQ.copy(camera.quaternion);
+  if (now - _movedAt < 200) hl.visible = false;
+  else if (state.selected) updateHighlightFacing();
+  hover();
+  renderer.render(scene, camera);
+}
+applyVisibility();
+requestAnimationFrame(loop);
+select(chips.find(c => c.userData.hi === 2 && c.userData.tone === 'vivid'));
+})();
+</script>
