@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>CHROMO Model Elastic Morph - Seven Stages: Color Harmony Manual to Munsell System</title>
+<title>CHROMO Model Elastic Morph - Seven Stages: Color Harmony Manual to Munsell Book of Color</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -87,8 +87,8 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg)
 </style>
 
 <header>
-  <h1>CHROMO Model Elastic Morph - Seven Stages: Color Harmony Manual to Munsell System</h1>
-  <p>The full Color Harmony Manual, then nine Ostwald hue triangles giving way to the CHROMO Hue Planes Model, then the Hue Planes Model becoming the 9 Hues x 9 model, then the CHROMO Elastic Model Extra Wide, scaled down to the same height, then giving way to a Munsell chart for each hue plane, and finally the full Munsell system. Drag to spin, scroll or pinch to zoom, click a colour to follow it.</p>
+  <h1>CHROMO Model Elastic Morph - Seven Stages: Color Harmony Manual to Munsell Book of Color</h1>
+  <p>The full Color Harmony Manual, then nine Ostwald hue triangles giving way to the CHROMO Hue Planes Model, then the Hue Planes Model becoming the 9 Hues x 9 model, then the CHROMO Elastic Model Extra Wide, scaled down to the same height, then giving way to a Munsell chart for each hue plane, and finally the full Munsell Book of Color. Drag to spin, scroll or pinch to zoom, click a colour to follow it.</p>
 </header>
 <main>
   <div id="stage">
@@ -113,12 +113,12 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg)
         <button id="toMid" type="button">9 × 9</button>
         <button id="toWide" type="button">Extra Wide</button>
         <button id="toEnd" type="button">Munsell charts</button>
-        <button id="toSys" type="button">Munsell system</button>
+        <button id="toSys" type="button">Munsell Book of Color</button>
         <span id="pct">0%</span>
       </div>
       <div class="scrub">
         <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Morph position: Color Harmony Manual, then Ostwald, then Hue Planes, then 9 × 9, then Elastic Extra Wide, then Munsell colours">
-        <div class="ends" style="grid-template-columns:repeat(7,1fr)"><span>CHM</span><span style="text-align:center">Ostwald</span><span style="text-align:center">Hue Planes</span><span style="text-align:center">9 × 9</span><span style="text-align:center">Extra Wide</span><span style="text-align:center">Munsell charts</span><span style="text-align:right">Munsell system</span></div>
+        <div class="ends" style="grid-template-columns:repeat(7,1fr)"><span>CHM</span><span style="text-align:center">Ostwald</span><span style="text-align:center">Hue Planes</span><span style="text-align:center">9 × 9</span><span style="text-align:center">Extra Wide</span><span style="text-align:center">Munsell charts</span><span style="text-align:right">Book of Color</span></div>
       </div>
       <div class="row" style="margin-top:10px">
         <button id="loop" type="button" aria-pressed="true">Back and forth</button>
@@ -162,7 +162,7 @@ button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg)
     </section>
 
     <p class="note">Ostwald: calculated, not measured from Color Harmony Manual chips. Each full colour is an ideal Ostwald semichrome, reflecting fully over the band of the spectrum between two complementary wavelengths (or to the end of the spectrum where a green has no spectral complement), chosen so its CIELAB hue matches that plane's CHROMO vivid (D65, 2° observer). Each chip mixes that full colour with ideal white and black using Ostwald's letter contents: a 89, c 56, e 35, g 22, i 14, l 8.9, n 5.6, p 3.5% white; the first letter gives the white content and the second the black content (100 minus its white). Chips marked * are outside the sRGB gamut. Hue Planes: CHROMO Hue Planes Model, traced from the Chromo Hue Planes model sheet (CLP-260831, Adobe RGB → sRGB). Middle: CHROMO Hue Planes Model - 9 Hues x 9, traced from the CHROMO Character Model B sheets (Lab D50 → sRGB). End: CHROMO Elastic Model Extra Wide, shapes traced from the CHROMO Elastic Model sheets and coloured with the 9 Hues x 9 colours, scaled down evenly (width and height) to the height of the 9 × 9 planes, with each hue plane 1.56× (Violet) to 1.68× (Yellow) their width and its inner tiles meeting the axis. Each Extra Wide hue plane is then reshaped slightly and smoothly, as a whole, so its vivid point sits at the same spot as the hue ball on the Munsell charts. All drawn without lighting. Fourth stage: Munsell renotation chips on each plane's hue page (pages from the Claude Animated Models colour codes spreadsheet; Magenta uses 2.5RP, the page of 8 of its 9 notations; its vivid is 3.75RP, between pages), converted from illuminant C to D65 (Bradford). Each row is cut at the chroma limit of the 1929 Munsell Book of Color for that page and value (rows 1 and 9, which the 1929 book lacks, use rows 2 and 8), and stretched where a spreadsheet notation reaches further, so every CHROMO tile's notation is on its chart. The charts keep the other models' height, and are widened so the Yellow chart's highest-chroma chip reaches the same radius as the Extra Wide Yellow plane.</p>
-    <p class="note" style="margin-top:8px">It opens on the full Container Corporation of America Color Harmony Manual (all 24 hue triangles, from Granville and Jacobson's measurements), which then gives way, with no fade or morph, to nine Ostwald hue triangles, one for each CHROMO hue: a whiteness/blackness model, symmetrical about the full colour at the tip, set against the lightness/chroma Munsell charts at the end. After a pause they fade into the CHROMO Hue Planes Model. Then the vivid, pale, muted and dark chips reshape into their places on the 9 × 9 planes while the five new variations grow in beside them. Then every chip reshapes into the same variation on the Extra Wide planes: the Tall Extra Wide model scaled down evenly, in width and height, to the height of the 9 × 9 planes. Every model uses the same 9 Hues x 9 colours, so each chip keeps its colour; the axis blends from three bands to five to the gradient column. Last, the CHROMO planes fade into a Munsell chart for each plane's hue page, out to the Book of Color's chroma limits (5Y, 5YR, 5R, 2.5RP, 2.5P, 10B, 5BG, 2.5G, 5GY) appears in their place, each chip at its value (height) and chroma (distance from the axis), around a neutral axis from N0 to N10. Click any chip for its notation and codes. Chips marked * are Munsell colours outside what an sRGB screen can show: the screen shows the nearest colour it can, and the readout gives the true L*a*b*. The Turquoise ball stays fixed on screen while the model reshapes around it. Finally the charts give way, with no fade or morph, to the full Munsell system: all 40 hue pages of the 1976 Munsell Book of Color, coloured from the renotation.</p>
+    <p class="note" style="margin-top:8px">It opens on the full Container Corporation of America Color Harmony Manual (all 24 hue triangles, from Granville and Jacobson's measurements), which then gives way, with no fade or morph, to nine Ostwald hue triangles, one for each CHROMO hue: a whiteness/blackness model, symmetrical about the full colour at the tip, set against the lightness/chroma Munsell charts at the end. After a pause they fade into the CHROMO Hue Planes Model. Then the vivid, pale, muted and dark chips reshape into their places on the 9 × 9 planes while the five new variations grow in beside them. Then every chip reshapes into the same variation on the Extra Wide planes: the Tall Extra Wide model scaled down evenly, in width and height, to the height of the 9 × 9 planes. Every model uses the same 9 Hues x 9 colours, so each chip keeps its colour; the axis blends from three bands to five to the gradient column. Last, the CHROMO planes fade into a Munsell chart for each plane's hue page, out to the Book of Color's chroma limits (5Y, 5YR, 5R, 2.5RP, 2.5P, 10B, 5BG, 2.5G, 5GY) appears in their place, each chip at its value (height) and chroma (distance from the axis), around a neutral axis from N0 to N10. Click any chip for its notation and codes. Chips marked * are Munsell colours outside what an sRGB screen can show: the screen shows the nearest colour it can, and the readout gives the true L*a*b*. The Turquoise ball stays fixed on screen while the model reshapes around it. Finally the charts give way, with no fade or morph, to the full Munsell Book of Color: all 40 hue pages of the 1976 Munsell Book of Color, coloured from the renotation.</p>
   </aside>
 </main>
 
@@ -807,7 +807,7 @@ const ease = t => t < 0.5 ? 4*t*t*t : 1 - (-2*t + 2)**3/2;
 // tl.g runs over all seven stages; tl.p is the five-stage position (Ostwald 0 to Munsell charts 1) that drives the morphs.
 const END7_S = 8 - STAGE_S/2;                     // so the Color Harmony Manual and Munsell system models each show for 8 s
 const tl = { g: 0, p: 0, dir: 1, hold: END7_S, playing: false, loop: true, shown: -1 };
-const NAMES7 = ['Color Harmony Manual', 'Ostwald', 'Hue Planes', '9 × 9', 'Extra Wide', 'Munsell charts', 'Munsell system'];
+const NAMES7 = ['Color Harmony Manual', 'Ostwald', 'Hue Planes', '9 × 9', 'Extra Wide', 'Munsell charts', 'Munsell Book of Color'];
 const STOPS7 = [0, 1/6, 2/6, 3/6, 4/6, 5/6, 1];
 const ext = { mode: null };                      // 'chm' or 'sys' while one of the two added models is on screen
 const NAMES = ['Ostwald', 'Hue Planes', '9 × 9', 'Extra Wide', 'Munsell'];
